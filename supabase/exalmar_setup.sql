@@ -1,5 +1,131 @@
--- Datos iniciales Fase 1 (generado por scripts/generar_datos.py). Fuente: inventario Quant/Exalmar jul–set 2026.
+-- =====================================================================
+-- EXALMAR · Planta Callao · SETUP COMPLETO DE BASE DE DATOS (un solo archivo)
+-- Pegar todo en Supabase > SQL Editor > Run. Se puede ejecutar más de una vez:
+-- no borra nada ni duplica datos.
+-- Generado por scripts/generar_datos.py desde el inventario Quant/Exalmar (jul–set 2026).
+-- =====================================================================
 begin;
+
+-- ---------- 1. ESQUEMA Y SEGURIDAD ----------
+-- Exalmar · Planta Callao · Gestión de activos de mantenimiento (Fase 1)
+-- Jerarquía compatible con Quant / SAP: Etapa (Unidad) > Sistema > Equipo > Ítem mantenible
+
+create table if not exists etapas (
+  id          bigint generated always as identity primary key,
+  codigo      text not null unique,
+  nombre      text not null,
+  orden       int  not null,
+  estado      text not null default 'en_desarrollo' check (estado in ('activo','en_desarrollo')),
+  descripcion text,
+  entrada     text,
+  salida      text
+);
+
+create table if not exists sistemas (
+  id          bigint generated always as identity primary key,
+  codigo      text not null unique,
+  nombre      text not null,
+  etapa_id    bigint not null references etapas(id) on delete cascade,
+  orden       int not null default 99,
+  descripcion text
+);
+
+-- Equipos e ítems mantenibles en una sola tabla; el ítem apunta a su equipo por N° SAP.
+create table if not exists activos (
+  id             bigint generated always as identity primary key,
+  inv_id         int unique,                 -- Id del inventario Quant
+  sap            bigint,
+  sap_padre      bigint,
+  clasificacion  text not null check (clasificacion in ('equipo','item')),
+  familia        text,
+  descripcion    text not null,
+  placa          text,
+  marca          text,
+  modelo         text,
+  serie          text,
+  linea          text,                       -- Norte / Sur / Norte y Sur
+  sistema_id     bigint not null references sistemas(id) on delete restrict,
+  dato_tecnico   text,
+  valor          numeric,
+  unidad_medida  text,
+  tipo_dato      text,
+  potencia_kw    numeric,
+  observacion    text,
+  inventariador  text,
+  fecha_registro date,
+  foto_url       text,
+  pendientes     text,                       -- datos por verificar en campo
+  estado         text not null default 'operativo' check (estado in ('operativo','observado','fuera_de_servicio')),
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+create index if not exists activos_sistema_idx on activos(sistema_id);
+create index if not exists activos_sap_idx on activos(sap);
+create index if not exists activos_sap_padre_idx on activos(sap_padre);
+
+-- Fase 2: registro de fallas desde piso
+create table if not exists fallas (
+  id              bigint generated always as identity primary key,
+  activo_id       bigint not null references activos(id) on delete cascade,
+  fecha           timestamptz not null default now(),
+  sintoma         text not null,
+  causa_raiz      text,
+  accion          text,
+  horas_parada    numeric check (horas_parada is null or horas_parada >= 0),
+  reportado_por   text,
+  created_by      uuid default auth.uid(),
+  created_at      timestamptz not null default now()
+);
+create index if not exists fallas_activo_idx on fallas(activo_id);
+
+create table if not exists repuestos (
+  id                   bigint generated always as identity primary key,
+  activo_id            bigint not null references activos(id) on delete cascade,
+  descripcion          text not null,
+  codigo_material_sap  text,
+  tiempo_entrega_dias  int,
+  stock_minimo         int
+);
+
+create index if not exists repuestos_activo_idx on repuestos(activo_id);
+
+create table if not exists documentos (
+  id         bigint generated always as identity primary key,
+  activo_id  bigint references activos(id) on delete cascade,
+  etapa_id   bigint references etapas(id) on delete cascade,
+  tipo       text not null check (tipo in ('manual','plano','video','ficha','foto','otro')),
+  titulo     text not null,
+  url        text not null
+);
+create index if not exists documentos_activo_idx on documentos(activo_id);
+create index if not exists documentos_etapa_idx on documentos(etapa_id);
+create index if not exists sistemas_etapa_idx on sistemas(etapa_id);
+
+-- Seguridad: lectura pública (prototipo); escritura solo para usuarios autenticados.
+alter table etapas     enable row level security;
+alter table sistemas   enable row level security;
+alter table activos    enable row level security;
+alter table fallas     enable row level security;
+alter table repuestos  enable row level security;
+alter table documentos enable row level security;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['etapas','sistemas','activos','fallas','repuestos','documentos'] loop
+    execute format('drop policy if exists "lectura publica" on %I', t);
+    execute format('create policy "lectura publica" on %I for select using (true)', t);
+    execute format('drop policy if exists "escritura autenticados" on %I', t);
+    execute format('create policy "escritura autenticados" on %I for all to authenticated using (true) with check (true)', t);
+  end loop;
+end $$;
+
+create or replace function tocar_updated_at() returns trigger language plpgsql set search_path = '' as $$
+begin new.updated_at = now(); return new; end $$;
+drop trigger if exists activos_updated on activos;
+create trigger activos_updated before update on activos for each row execute function tocar_updated_at();
+
+-- ---------- 2. DATOS INICIALES (Fase 1: Descarga y Recepción) ----------
 insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('DESCA','Descarga de materia prima',1,'activo','La chata (planta flotante) succiona la anchoveta de las bodegas de la embarcación con agua de mar y la envía a planta por mangueras submarinas.','Pescado en bodega de la embarcación','Mezcla pescado + agua de mar hacia los desaguadores') on conflict (codigo) do nothing;
 insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('RECEP','Recepción, pesaje y almacenamiento',2,'activo','Se separa el agua de bombeo, se pesa la materia prima por batch en tolvas y se almacena en pozas antes de alimentar a cocinas.','Pescado con agua de bombeo','Materia prima pesada hacia el tolvín de cocinas') on conflict (codigo) do nothing;
 insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('COCCI','Cocción',3,'en_desarrollo','Tres cocinadores de fuego indirecto calientan el pescado con vapor a 90–100 °C para coagular la proteína y liberar grasa.','Materia prima','Pescado cocido') on conflict (codigo) do nothing;
@@ -151,4 +277,8 @@ insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,plac
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 40,45534,45017,'item','Motorreductor','TRANSPORTADOR DE MALLA / LINEA 01 - SUR / Proporcionar Energia Mecanica al Equipo','1105002','SUMITOMO','CYCLODRIVER CHHMJ40-6195-29','SR2025027','Sur','40 HP',40.0,'HP','Potencia',29.83,'RATIO 1:29','Roosevelt Tejada','2026-07-08','https://quantservice.sharepoint.com/sites/PE01ConfiabilidadQuant/Lists/RegistroFotosInventarioEquipos/DispForm.aspx?ID=45',null,id from sistemas where codigo='TRAMA' on conflict (inv_id) do nothing;
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 41,45661,45079,'item','Motorreductor','TRANSPORTADOR DE MALLA / LINEA 02 - NORTE / Proporcionar Energia Mecanica al Equipo','90300003516','SUMITOMO','CYCLODRIVER CHHMJ40-6195-25','SM2015008','Norte','40 HP',40.0,'HP','Potencia',29.83,'RATIO 1:25','Roosevelt Tejada','2026-07-08','https://quantservice.sharepoint.com/sites/PE01ConfiabilidadQuant/Lists/RegistroFotosInventarioEquipos/DispForm.aspx?ID=46',null,id from sistemas where codigo='TRAMA' on conflict (inv_id) do nothing;
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 185,45782,30167,'item','Motorreductor','TRANSPORTADOR RASTRA / Proporcionar Energia Mecanica al Equipo','1105016','SUMITOMO',null,null,null,null,null,null,null,null,null,'Roosevelt Tejada','2026-07-13','https://quantservice.sharepoint.com/sites/PE01ConfiabilidadQuant/Lists/RegistroFotosInventarioEquipos/DispForm.aspx?ID=180','Sin N° serie; Sin dato técnico (potencia/capacidad)',id from sistemas where codigo='TRAMA' on conflict (inv_id) do nothing;
+
 commit;
+
+-- Verificación: debe devolver 11 etapas, 14 sistemas y 126 activos.
+select (select count(*) from etapas) as etapas, (select count(*) from sistemas) as sistemas, (select count(*) from activos) as activos;

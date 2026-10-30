@@ -78,6 +78,8 @@ create table if not exists repuestos (
   stock_minimo         int
 );
 
+create index if not exists repuestos_activo_idx on repuestos(activo_id);
+
 create table if not exists documentos (
   id         bigint generated always as identity primary key,
   activo_id  bigint references activos(id) on delete cascade,
@@ -86,6 +88,9 @@ create table if not exists documentos (
   titulo     text not null,
   url        text not null
 );
+create index if not exists documentos_activo_idx on documentos(activo_id);
+create index if not exists documentos_etapa_idx on documentos(etapa_id);
+create index if not exists sistemas_etapa_idx on sistemas(etapa_id);
 
 -- Seguridad: lectura pública (prototipo); escritura solo para usuarios autenticados.
 alter table etapas     enable row level security;
@@ -106,7 +111,7 @@ begin
   end loop;
 end $$;
 
-create or replace function tocar_updated_at() returns trigger language plpgsql as $$
+create or replace function tocar_updated_at() returns trigger language plpgsql set search_path = '' as $$
 begin new.updated_at = now(); return new; end $$;
 drop trigger if exists activos_updated on activos;
 create trigger activos_updated before update on activos for each row execute function tocar_updated_at();

@@ -25,23 +25,17 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-## 1. Supabase
+## 1. Supabase (un solo archivo SQL)
 
-1. Crea un proyecto en https://supabase.com.
-2. Ve a **SQL Editor** y ejecuta, en este orden:
-   - `supabase/migrations/0001_esquema.sql`: crea las tablas y la seguridad (RLS).
-   - `supabase/migrations/0002_seed.sql`: carga etapas, sistemas y los 126 activos. Se puede volver a ejecutar sin duplicar nada.
-3. En **Authentication › Users › Add user**, crea los usuarios que podrán registrar fallas y cambiar estados (por ejemplo, el ingeniero y los supervisores).
+Toda la base de datos (tablas, seguridad RLS y los 126 activos) está en **`supabase/exalmar_setup.sql`**.
+
+1. Crea el proyecto en https://supabase.com (con la cuenta o el correo de la empresa).
+2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**.
+   Al final debe mostrar: `11 etapas · 14 sistemas · 126 activos`. Se puede ejecutar de nuevo sin borrar ni duplicar nada.
+3. En **Authentication › Users › Add user** (marca *Auto Confirm User*), crea los usuarios que podrán registrar fallas y cambiar estados.
 4. En **Project Settings › API**, copia el `Project URL` y la `anon public key`.
 
-Seguridad: cualquiera con el enlace puede **leer** los datos, pero solo los usuarios autenticados pueden **escribir**. Antes de pasar a producción, conviene restringir también la lectura (ver "Siguientes pasos").
-
-Con la CLI de Supabase (opcional):
-
-```bash
-supabase link --project-ref TU_REF
-supabase db push
-```
+Cualquiera con el enlace puede **leer**, pero solo los usuarios autenticados pueden **escribir**.
 
 ## 2. Variables de entorno
 
@@ -67,7 +61,7 @@ Cuando Exalmar o Quant envíen un inventario corregido, primero procésalo con e
 python scripts/generar_datos.py ruta/Exalmar_Callao_Fase1_Inventario_Depurado.xlsx
 ```
 
-El script regenera `src/data/seed.json` y `supabase/migrations/0002_seed.sql`.
+El script regenera `src/data/seed.json` y `supabase/exalmar_setup.sql`. El esquema base está en `scripts/plantillas/esquema.sql`; si cambias tablas, edítalo ahí y vuelve a correr el script.
 
 ## Modelo de datos
 

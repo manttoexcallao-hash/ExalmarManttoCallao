@@ -1,4 +1,4 @@
-"""Genera src/data/seed.json y supabase/migrations/0002_seed.sql desde el inventario depurado.
+"""Genera src/data/seed.json y supabase/exalmar_setup.sql desde el inventario depurado.
 Uso: python scripts/generar_datos.py ruta/Exalmar_Callao_Fase1_Inventario_Depurado.xlsx
 """
 import json, sys, math, datetime
@@ -85,8 +85,15 @@ def q(v):
     if v is None: return "null"
     if isinstance(v,(int,float)): return str(v)
     return "'" + str(v).replace("'","''") + "'"
-L = ["-- Datos iniciales Fase 1 (generado por scripts/generar_datos.py). Fuente: inventario Quant/Exalmar jul–set 2026.",
-     "begin;"]
+esquema = open("scripts/plantillas/esquema.sql", encoding="utf-8").read()
+L = ["-- =====================================================================",
+     "-- EXALMAR · Planta Callao · SETUP COMPLETO DE BASE DE DATOS (un solo archivo)",
+     "-- Pegar todo en Supabase > SQL Editor > Run. Se puede ejecutar más de una vez:",
+     "-- no borra nada ni duplica datos.",
+     "-- Generado por scripts/generar_datos.py desde el inventario Quant/Exalmar (jul–set 2026).",
+     "-- =====================================================================",
+     "begin;", "", "-- ---------- 1. ESQUEMA Y SEGURIDAD ----------", esquema.strip(), "",
+     "-- ---------- 2. DATOS INICIALES (Fase 1: Descarga y Recepción) ----------"]
 for e in etapas:
     L.append(f"insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ({q(e['codigo'])},{q(e['nombre'])},{e['orden']},{q(e['estado'])},{q(e['descripcion'])},{q(e['entrada'])},{q(e['salida'])}) on conflict (codigo) do nothing;")
 for s in sistemas.values():
@@ -94,6 +101,10 @@ for s in sistemas.values():
 cols = ["inv_id","sap","sap_padre","clasificacion","familia","descripcion","placa","marca","modelo","serie","linea","dato_tecnico","valor","unidad_medida","tipo_dato","potencia_kw","observacion","inventariador","fecha_registro","foto_url","pendientes"]
 for a in activos:
     L.append(f"insert into activos ({','.join(cols)},sistema_id) select {','.join(q(a[c]) for c in cols)},id from sistemas where codigo={q(a['sistema'])} on conflict (inv_id) do nothing;")
+L.append("")
 L.append("commit;")
-open("supabase/migrations/0002_seed.sql","w",encoding="utf-8").write("\n".join(L)+"\n")
+L.append("")
+L.append("-- Verificación: debe devolver 11 etapas, 14 sistemas y 126 activos.")
+L.append("select (select count(*) from etapas) as etapas, (select count(*) from sistemas) as sistemas, (select count(*) from activos) as activos;")
+open("supabase/exalmar_setup.sql","w",encoding="utf-8").write("\n".join(L)+"\n")
 print(len(etapas), len(sistemas), len(activos))
