@@ -1,42 +1,97 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import { actualizarActivo, cargarCatalogo, modoDemo, supabase } from './data'
-import type { Activo, Catalogo } from './types'
-import { Contexto, type Ctx, type Rol } from './contexto'
+import { actualizarActivo, cargarCatalogo, modoDemo, obtenerPerfil, supabase } from './data'
+import { Contexto, type Ctx } from './contexto'
+import type { Activo, Catalogo, Perfil } from './types'
+
+const VACIO: Catalogo = { etapas: [], sistemas: [], activos: [] }
+const CLAVE_DEMO = 'exalmar-demo-sesion'
 
 export function CatalogoProvider({ children }: { children: ReactNode }) {
-  const [cat, setCat] = useState<Catalogo>({ etapas: [], sistemas: [], activos: [] })
-  const [cargando, setCargando] = useState(true)
+  const [cat, setCat] = useState<Catalogo>(VACIO)
+  const [perfil, setPerfil] = useState<Perfil | null>(null)
+  const [iniciando, setIniciando] = useState(true)
+  const [cargando, setCargando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sesion, setSesion] = useState<Session | null>(null)
-  const [rol, setRol] = useState<Rol | null>(null)
 
-  useEffect(() => {
-    cargarCatalogo()
-      .then(setCat)
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setCargando(false))
-  }, [])
-
-  useEffect(() => {
-    if (!supabase) return
-    supabase.auth.getSession().then(({ data }) => setSesion(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSesion(s))
-    return () => data.subscription.unsubscribe()
-  }, [])
-
-  useEffect(() => {
-    if (!supabase || !sesion) {
-      setRol(null)
+  // 1) ¿Quién está conectado?
+  const cargarPerfil = useCallback(async (userId: string | null) => {
+    if (!userId) {
+      setPerfil(null)
+      setCat(VACIO)
       return
     }
-    supabase
-      .from('perfiles')
-      .select('rol')
-      .eq('user_id', sesion.user.id)
-      .maybeSingle()
-      .then(({ data }) => setRol((data?.rol as Rol | undefined) ?? 'lector'))
-  }, [sesion])
+    try {
+      setPerfil(await obtenerPerfil(userId))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!supabase) {
+      let guardado: string | null = null
+      try {
+        guardado = sessionStorage.getItem(CLAVE_DEMO)
+      } catch {
+        guardado = null
+      }
+      cargarPerfil(guardado).finally(() => setIniciando(false))
+      return
+    }
+    supabase.auth.getSession().then(({ data }) =>
+      cargarPerfil(data.session?.user.id ?? null).finally(() => setIniciando(false)),
+    )
+    const { data } = supabase.auth.onAuthStateChange((evento, s) => {
+      if (evento === 'SIGNED_IN' || evento === 'SIGNED_OUT') cargarPerfil(s?.user.id ?? null)
+    })
+    return () => data.subscription.unsubscribe()
+  }, [cargarPerfil])
+
+  // 2) Con un rol asignado, cargar lo que le toca ver
+  useEffect(() => {
+    if (!perfil?.rol) return
+    setCargando(true)
+    setError(null)
+    cargarCatalogo()
+      .then((c) => {
+        if (modoDemo && perfil.rol === 'delegado') {
+          // en demo se imita la seguridad de la base de datos: el delegado solo ve su área
+          const sis = new Set(c.sistemas.filter((s) => s.etapa_id === perfil.etapa_id).map((s) => s.id))
+          c = { ...c, activos: c.activos.filter((a) => sis.has(a.sistema_id)) }
+        }
+        setCat(c)
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setCargando(false))
+  }, [perfil])
+
+  const ingresar = useCallback(async (email: string, password: string) => {
+    if (!supabase) return
+    const { error: err } = await supabase.auth.signInWithPassword({ email, password })
+    if (err) throw new Error('Correo o contraseña incorrectos.')
+  }, [])
+
+  const ingresarDemo = useCallback(
+    async (userId: string) => {
+      try {
+        sessionStorage.setItem(CLAVE_DEMO, userId)
+      } catch {
+        /* sin almacenamiento */
+      }
+      await cargarPerfil(userId)
+    },
+    [cargarPerfil],
+  )
+
+  const salir = useCallback(async () => {
+    if (supabase) await supabase.auth.signOut()
+    try {
+      sessionStorage.removeItem(CLAVE_DEMO)
+    } catch {
+      /* sin almacenamiento */
+    }
+    await cargarPerfil(null)
+  }, [cargarPerfil])
 
   const editarActivo = useCallback(async (id: number, cambios: Partial<Activo>) => {
     await actualizarActivo(id, cambios)
@@ -47,27 +102,35 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
     const porSap = new Map<number, Activo>()
     cat.activos.forEach((a) => a.sap != null && porSap.set(a.sap, a))
     const ordenar = (x: Activo, y: Activo) =>
-      x.clasificacion === y.clasificacion
-        ? x.descripcion.localeCompare(y.descripcion)
-        : x.clasificacion === 'equipo'
-          ? -1
-          : 1
+      x.clasificacion === y.clasificacion ? x.descripcion.localeCompare(y.descripcion) : x.clasificacion === 'equipo' ? -1 : 1
+    const esJefe = perfil?.rol === 'admin'
+    const sistema = (id: number) => cat.sistemas.find((s) => s.id === id)
+    const etapa = (id: number) => cat.etapas.find((e) => e.id === id)
     return {
       ...cat,
+      iniciando,
       cargando,
       error,
-      sesion,
-      rol,
-      puedeEditar: modoDemo || rol === 'tecnico' || rol === 'admin',
+      perfil,
+      esJefe,
+      miEtapa: perfil?.etapa_id ? etapa(perfil.etapa_id) : undefined,
+      ingresar,
+      ingresarDemo,
+      salir,
+      puedeVerEtapa: (e) => e.estado === 'activo' && (esJefe || e.id === perfil?.etapa_id),
       sistemasDe: (etapaId) => cat.sistemas.filter((s) => s.etapa_id === etapaId).sort((a, b) => a.orden - b.orden),
       activosDe: (sistemaId) => cat.activos.filter((a) => a.sistema_id === sistemaId).sort(ordenar),
-      sistema: (id) => cat.sistemas.find((s) => s.id === id),
-      etapa: (id) => cat.etapas.find((e) => e.id === id),
+      sistema,
+      etapa,
+      etapaDeActivo: (a) => {
+        const s = sistema(a.sistema_id)
+        return s ? etapa(s.etapa_id) : undefined
+      },
       hijos: (a) => (a.sap == null ? [] : cat.activos.filter((h) => h.sap_padre === a.sap).sort(ordenar)),
       padre: (a) => (a.sap_padre == null ? undefined : porSap.get(a.sap_padre)),
       editarActivo,
     }
-  }, [cat, cargando, error, sesion, rol, editarActivo])
+  }, [cat, iniciando, cargando, error, perfil, ingresar, ingresarDemo, salir, editarActivo])
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

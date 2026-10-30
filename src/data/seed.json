@@ -6,6 +6,7 @@
    "orden": 1,
    "estado": "activo",
    "descripcion": "La chata (planta flotante) succiona la anchoveta de las bodegas de la embarcación con agua de mar y la envía a planta por mangueras submarinas.",
+   "explicacion": "El barco llega con la anchoveta. Una plataforma en el mar, llamada chata, la jala con agua de mar por mangueras grandes, como un aspirador gigante, hasta la planta.",
    "entrada": "Pescado en bodega de la embarcación",
    "salida": "Mezcla pescado + agua de mar hacia los desaguadores"
   },
@@ -15,6 +16,7 @@
    "orden": 2,
    "estado": "activo",
    "descripcion": "Se separa el agua de bombeo, se pesa la materia prima por batch en tolvas y se almacena en pozas antes de alimentar a cocinas.",
+   "explicacion": "Al llegar, se le quita el agua al pescado, se pesa para saber cuánto llegó y se guarda en pozas, como piscinas, hasta que toque cocinarlo.",
    "entrada": "Pescado con agua de bombeo",
    "salida": "Materia prima pesada hacia el tolvín de cocinas"
   },
@@ -24,6 +26,7 @@
    "orden": 3,
    "estado": "en_desarrollo",
    "descripcion": "Tres cocinadores de fuego indirecto calientan el pescado con vapor a 90–100 °C para coagular la proteína y liberar grasa.",
+   "explicacion": "El pescado se cocina con vapor, como cuando haces un sudado, para que la grasa se suelte.",
    "entrada": "Materia prima",
    "salida": "Pescado cocido"
   },
@@ -33,6 +36,7 @@
    "orden": 4,
    "estado": "en_desarrollo",
    "descripcion": "El prestrainer drena líquido y las prensas separan la torta (sólido) del licor de prensa (líquido).",
+   "explicacion": "El pescado cocido se aplasta, como al hacer puré, para separar la parte sólida del líquido.",
    "entrada": "Pescado cocido",
    "salida": "Torta de prensa + licor de prensa"
   },
@@ -42,6 +46,7 @@
    "orden": 5,
    "estado": "en_desarrollo",
    "descripcion": "Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola.",
+   "explicacion": "Del líquido se saca el aceite de pescado usando máquinas que giran muy rápido.",
    "entrada": "Licor de prensa",
    "salida": "Aceite crudo, sólidos y agua de cola"
   },
@@ -51,6 +56,7 @@
    "orden": 6,
    "estado": "en_desarrollo",
    "descripcion": "Concentra el agua de cola en efectos de evaporación para reincorporarla a la torta.",
+   "explicacion": "El agua que sobra se calienta hasta que queda un jarabe espeso con proteína, que se aprovecha.",
    "entrada": "Agua de cola",
    "salida": "Concentrado"
   },
@@ -60,6 +66,7 @@
    "orden": 7,
    "estado": "en_desarrollo",
    "descripcion": "Secadores rotadisk, rotatubo y de aire caliente bajan la humedad de ~65 % a 7–8 %.",
+   "explicacion": "La pasta de pescado se seca con calor hasta que queda casi sin agua.",
    "entrada": "Torta + concentrado + sólidos",
    "salida": "Harina seca"
   },
@@ -69,6 +76,7 @@
    "orden": 8,
    "estado": "en_desarrollo",
    "descripcion": "Enfriador, purificador y molinos dan la granulometría final y retiran impurezas.",
+   "explicacion": "La harina se enfría, se limpia de basura y se muele fina como azúcar.",
    "entrada": "Harina seca caliente",
    "salida": "Harina molida"
   },
@@ -78,6 +86,7 @@
    "orden": 9,
    "estado": "en_desarrollo",
    "descripcion": "Se agrega antioxidante, se pesa en sacos de 50 kg y se almacena.",
+   "explicacion": "Se le pone un protector (antioxidante) y se guarda en sacos de 50 kilos.",
    "entrada": "Harina molida",
    "salida": "Harina ensacada"
   },
@@ -87,6 +96,7 @@
    "orden": 10,
    "estado": "en_desarrollo",
    "descripcion": "Seis calderos a gas natural generan el vapor para cocción, secado y evaporación.",
+   "explicacion": "Los calderos hacen el vapor que usan la cocina y los secadores.",
    "entrada": "Gas natural + agua tratada",
    "salida": "Vapor"
   },
@@ -96,6 +106,7 @@
    "orden": 11,
    "estado": "en_desarrollo",
    "descripcion": "Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.",
+   "explicacion": "El agua usada se limpia antes de devolverla al mar, y se recupera la grasa que traía.",
    "entrada": "Agua de bombeo",
    "salida": "Agua tratada + sólidos y aceite recuperados"
   }
@@ -106,98 +117,112 @@
    "nombre": "Generacion de potencia",
    "etapa": "DESCA",
    "orden": 1,
-   "descripcion": "Motores de combustión que dan energía a la chata."
+   "descripcion": "Motores de combustión que dan energía a la chata.",
+   "explicacion": "Motores que dan la fuerza a toda la chata."
   },
   {
    "codigo": "COMPR",
    "nombre": "Sistema de compresión",
    "etapa": "DESCA",
    "orden": 2,
-   "descripcion": "Compresores que generan el flujo para el sistema de descarga."
+   "descripcion": "Compresores que generan el flujo para el sistema de descarga.",
+   "explicacion": "Hacen aire a presión para empujar el pescado por las mangueras."
   },
   {
    "codigo": "BOMVA",
    "nombre": "Bombas de vacio",
    "etapa": "DESCA",
    "orden": 3,
-   "descripcion": "Bombas de vacío del sistema Fishman de succión."
+   "descripcion": "Bombas de vacío del sistema Fishman de succión.",
+   "explicacion": "Chupan el aire para que el pescado suba desde el barco."
   },
   {
    "codigo": "IBODE",
    "nombre": "Inundación de bodegas",
    "etapa": "DESCA",
    "orden": 4,
-   "descripcion": "Bombas de cebado y baldeo para inundar las bodegas."
+   "descripcion": "Bombas de cebado y baldeo para inundar las bodegas.",
+   "explicacion": "Echan agua a las bodegas del barco para que el pescado flote y salga fácil."
   },
   {
    "codigo": "TRAMP",
    "nombre": "Transporte de materia prima",
    "etapa": "DESCA",
    "orden": 5,
-   "descripcion": "Mangueras de succión y tanques de transferencia."
+   "descripcion": "Mangueras de succión y tanques de transferencia.",
+   "explicacion": "Las mangueras y tanques por donde viaja el pescado hasta la orilla."
   },
   {
    "codigo": "SINEU",
    "nombre": "Sistema neumático de valvulas",
    "etapa": "DESCA",
    "orden": 6,
-   "descripcion": "Compresores auxiliares y válvulas neumáticas."
+   "descripcion": "Compresores auxiliares y válvulas neumáticas.",
+   "explicacion": "Abren y cierran las válvulas con aire, como interruptores."
   },
   {
    "codigo": "DESAG",
    "nombre": "Desaguado de materia prima",
    "etapa": "RECEP",
    "orden": 1,
-   "descripcion": "Desaguadores rotativos y vibratorios que separan el agua de bombeo."
+   "descripcion": "Desaguadores rotativos y vibratorios que separan el agua de bombeo.",
+   "explicacion": "Coladores gigantes que le quitan el agua al pescado."
   },
   {
    "codigo": "TRAMA",
    "nombre": "Transporte de materia prima",
    "etapa": "RECEP",
    "orden": 2,
-   "descripcion": "Transportadores de malla y rastra."
+   "descripcion": "Transportadores de malla y rastra.",
+   "explicacion": "Fajas con malla que llevan el pescado y terminan de escurrirlo."
   },
   {
    "codigo": "SPESA",
    "nombre": "Sistema de pesaje",
    "etapa": "RECEP",
    "orden": 3,
-   "descripcion": "Tolvas de pesaje por batch, tableros e impresoras de reporte."
+   "descripcion": "Tolvas de pesaje por batch, tableros e impresoras de reporte.",
+   "explicacion": "Balanzas gigantes que pesan el pescado para saber cuánto llegó."
   },
   {
    "codigo": "TOBOG",
    "nombre": "Toboganes",
    "etapa": "RECEP",
    "orden": 4,
-   "descripcion": "Toboganes que guían la materia prima a las pozas."
+   "descripcion": "Toboganes que guían la materia prima a las pozas.",
+   "explicacion": "Resbaladeras que llevan el pescado a cada poza."
   },
   {
    "codigo": "POALM",
    "nombre": "Pozas de almacenamiento",
    "etapa": "RECEP",
    "orden": 5,
-   "descripcion": "Pozas de almacenamiento y sus helicoidales extractores."
+   "descripcion": "Pozas de almacenamiento y sus helicoidales extractores.",
+   "explicacion": "Piscinas donde se guarda el pescado; un tornillo gigante lo saca."
   },
   {
    "codigo": "TMECA",
    "nombre": "Transportadores mecanicos",
    "etapa": "RECEP",
    "orden": 6,
-   "descripcion": "Transportadores helicoidales colectores de pozas."
+   "descripcion": "Transportadores helicoidales colectores de pozas.",
+   "explicacion": "Tornillos gigantes que juntan el pescado de las pozas."
   },
   {
    "codigo": "ALIME",
    "nombre": "Alimentación de materia prima",
    "etapa": "RECEP",
    "orden": 7,
-   "descripcion": "Bomba lamella y tolva que alimentan al tolvín de cocinas."
+   "descripcion": "Bomba lamella y tolva que alimentan al tolvín de cocinas.",
+   "explicacion": "La bomba que manda el pescado a la cocina."
   },
   {
    "codigo": "TELEC",
    "nombre": "Tableros electricos",
    "etapa": "RECEP",
    "orden": 8,
-   "descripcion": "Tableros de fuerza, control y variadores de la zona de recepción."
+   "descripcion": "Tableros de fuerza, control y variadores de la zona de recepción.",
+   "explicacion": "Los tableros con botones y cables que prenden y controlan las máquinas."
   }
  ],
  "activos": [

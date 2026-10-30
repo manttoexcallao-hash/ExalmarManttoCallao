@@ -1,19 +1,23 @@
 import { createContext, useContext } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import type { Activo, Catalogo, Etapa, Sistema } from './types'
-
-export type Rol = 'lector' | 'tecnico' | 'admin'
+import type { Activo, Catalogo, Etapa, Perfil, Sistema } from './types'
 
 export interface Ctx extends Catalogo {
+  /** true mientras se revisa si hay sesión */
+  iniciando: boolean
   cargando: boolean
   error: string | null
-  sesion: Session | null
-  rol: Rol | null
-  puedeEditar: boolean
+  perfil: Perfil | null
+  esJefe: boolean
+  miEtapa: Etapa | undefined
+  ingresar: (email: string, password: string) => Promise<void>
+  ingresarDemo: (userId: string) => Promise<void>
+  salir: () => Promise<void>
+  puedeVerEtapa: (e: Etapa) => boolean
   sistemasDe: (etapaId: number) => Sistema[]
   activosDe: (sistemaId: number) => Activo[]
   sistema: (id: number) => Sistema | undefined
   etapa: (id: number) => Etapa | undefined
+  etapaDeActivo: (a: Activo) => Etapa | undefined
   hijos: (a: Activo) => Activo[]
   padre: (a: Activo) => Activo | undefined
   editarActivo: (id: number, cambios: Partial<Activo>) => Promise<void>

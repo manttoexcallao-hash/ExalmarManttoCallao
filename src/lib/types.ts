@@ -1,4 +1,6 @@
 export type EstadoEtapa = 'activo' | 'en_desarrollo'
+export type EstadoActivo = 'operativo' | 'observado' | 'fuera_de_servicio'
+export type Rol = 'admin' | 'delegado'
 
 export interface Etapa {
   id: number
@@ -7,6 +9,7 @@ export interface Etapa {
   orden: number
   estado: EstadoEtapa
   descripcion: string | null
+  explicacion: string | null
   entrada: string | null
   salida: string | null
 }
@@ -18,6 +21,7 @@ export interface Sistema {
   etapa_id: number
   orden: number
   descripcion: string | null
+  explicacion: string | null
 }
 
 export interface Activo {
@@ -44,7 +48,7 @@ export interface Activo {
   fecha_registro: string | null
   foto_url: string | null
   pendientes: string | null
-  estado: 'operativo' | 'observado' | 'fuera_de_servicio'
+  estado: EstadoActivo
 }
 
 export interface Falla {
@@ -55,10 +59,19 @@ export interface Falla {
   causa_raiz: string | null
   accion: string | null
   horas_parada: number | null
+  maquina_parada: boolean
   reportado_por: string | null
 }
 
-export type NuevaFalla = Omit<Falla, 'id' | 'fecha'> & { fecha?: string }
+export type NuevaFalla = Omit<Falla, 'id' | 'fecha'>
+
+export interface Perfil {
+  user_id: string
+  email: string | null
+  nombre: string | null
+  rol: Rol | null
+  etapa_id: number | null
+}
 
 export interface Catalogo {
   etapas: Etapa[]

@@ -1,38 +1,76 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/data'
+import Icono from '../components/Icono'
+import { modoDemo, PERFILES_DEMO } from '../lib/data'
+import { useCatalogo } from '../lib/contexto'
+import { ROLES } from '../lib/util'
 
 export default function Login() {
-  const nav = useNavigate()
+  const { ingresar, ingresarDemo } = useCatalogo()
   const [error, setError] = useState<string | null>(null)
-  const [cargando, setCargando] = useState(false)
-
-  if (!supabase) return <p className="vacio">En modo demo no se necesita ingresar.</p>
+  const [enviando, setEnviando] = useState(false)
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const fd = new FormData(e.currentTarget)
-    setCargando(true)
+    setEnviando(true)
     setError(null)
-    const { error } = await supabase!.auth.signInWithPassword({
-      email: String(fd.get('email')),
-      password: String(fd.get('password')),
-    })
-    setCargando(false)
-    if (error) setError('Correo o contraseña incorrectos.')
-    else nav('/')
+    try {
+      await ingresar(String(fd.get('email')).trim(), String(fd.get('password')))
+    } catch (er) {
+      setError((er as Error).message)
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (
-    <section className="panel login">
-      <h1>Ingresar</h1>
-      <p className="muted">Los usuarios los crea el administrador desde Supabase (Authentication › Users).</p>
-      <form className="form" onSubmit={enviar}>
-        <label>Correo<input name="email" type="email" required autoComplete="email" /></label>
-        <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>
-        {error && <div className="alerta">{error}</div>}
-        <button type="submit" className="btn" disabled={cargando}>{cargando ? 'Ingresando…' : 'Ingresar'}</button>
-      </form>
-    </section>
+    <div className="login-pantalla">
+      <section className="login-info">
+        <span className="logo grande"><Icono nombre="gota" tam={34} /></span>
+        <h1>Cuidado de máquinas<br />Planta Callao</h1>
+        <p>Aquí cada máquina de la planta tiene su ficha. Si algo falla, lo reportas en tres pasos y el jefe lo ve al instante.</p>
+        <ul className="roles-lista">
+          <li>
+            <Icono nombre="persona" tam={22} />
+            <span><b>{ROLES.admin.nombre}</b>{ROLES.admin.que}</span>
+          </li>
+          <li>
+            <Icono nombre="equipo" tam={22} />
+            <span><b>{ROLES.delegado.nombre}</b>{ROLES.delegado.que}</span>
+          </li>
+        </ul>
+      </section>
+
+      <section className="login-form">
+        <h2>Ingresar</h2>
+        {modoDemo ? (
+          <>
+            <p className="muted">Versión de prueba: elige con quién quieres entrar.</p>
+            <div className="demo-usuarios">
+              {PERFILES_DEMO.map((p) => (
+                <button key={p.user_id} type="button" className="demo-usuario" onClick={() => ingresarDemo(p.user_id)}>
+                  <Icono nombre={p.rol === 'admin' ? 'persona' : p.rol ? 'equipo' : 'reloj'} tam={22} />
+                  <span>
+                    <b>{p.nombre}</b>
+                    <small>
+                      {p.rol ? ROLES[p.rol].nombre : 'Sin rol todavía'}
+                      {p.rol === 'delegado' ? (p.etapa_id === 2 ? ' · Recepción' : ' · Descarga') : ''}
+                    </small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <form className="form" onSubmit={enviar}>
+            <label>Correo<input name="email" type="email" required autoComplete="email" placeholder="nombre@empresa.com" /></label>
+            <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>
+            {error && <div className="alerta">{error}</div>}
+            <button type="submit" className="btn grande" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
+            <p className="muted nota">¿No tienes usuario? Pídeselo al jefe de planta.</p>
+          </form>
+        )}
+      </section>
+    </div>
   )
 }

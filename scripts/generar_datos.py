@@ -21,6 +21,36 @@ ETAPAS = [
   ("CALDE","Calderos",10,"en_desarrollo","Seis calderos a gas natural generan el vapor para cocción, secado y evaporación.","Gas natural + agua tratada","Vapor"),
   ("PAMA","Tratamiento de efluentes (PAMA)",11,"en_desarrollo","Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.","Agua de bombeo","Agua tratada + sólidos y aceite recuperados"),
 ]
+# Explicaciones en lenguaje simple (para operarios y visitantes)
+ETAPA_SIMPLE = {
+ "DESCA":"El barco llega con la anchoveta. Una plataforma en el mar, llamada chata, la jala con agua de mar por mangueras grandes, como un aspirador gigante, hasta la planta.",
+ "RECEP":"Al llegar, se le quita el agua al pescado, se pesa para saber cuánto llegó y se guarda en pozas, como piscinas, hasta que toque cocinarlo.",
+ "COCCI":"El pescado se cocina con vapor, como cuando haces un sudado, para que la grasa se suelte.",
+ "PRENS":"El pescado cocido se aplasta, como al hacer puré, para separar la parte sólida del líquido.",
+ "ACEIT":"Del líquido se saca el aceite de pescado usando máquinas que giran muy rápido.",
+ "EVAPO":"El agua que sobra se calienta hasta que queda un jarabe espeso con proteína, que se aprovecha.",
+ "SECAD":"La pasta de pescado se seca con calor hasta que queda casi sin agua.",
+ "MOLIE":"La harina se enfría, se limpia de basura y se muele fina como azúcar.",
+ "ENSAQ":"Se le pone un protector (antioxidante) y se guarda en sacos de 50 kilos.",
+ "CALDE":"Los calderos hacen el vapor que usan la cocina y los secadores.",
+ "PAMA":"El agua usada se limpia antes de devolverla al mar, y se recupera la grasa que traía.",
+}
+SIST_SIMPLE = {
+ "GEPOT":"Motores que dan la fuerza a toda la chata.",
+ "COMPR":"Hacen aire a presión para empujar el pescado por las mangueras.",
+ "BOMVA":"Chupan el aire para que el pescado suba desde el barco.",
+ "IBODE":"Echan agua a las bodegas del barco para que el pescado flote y salga fácil.",
+ "TRAMP":"Las mangueras y tanques por donde viaja el pescado hasta la orilla.",
+ "SINEU":"Abren y cierran las válvulas con aire, como interruptores.",
+ "DESAG":"Coladores gigantes que le quitan el agua al pescado.",
+ "TRAMA":"Fajas con malla que llevan el pescado y terminan de escurrirlo.",
+ "SPESA":"Balanzas gigantes que pesan el pescado para saber cuánto llegó.",
+ "TOBOG":"Resbaladeras que llevan el pescado a cada poza.",
+ "POALM":"Piscinas donde se guarda el pescado; un tornillo gigante lo saca.",
+ "TMECA":"Tornillos gigantes que juntan el pescado de las pozas.",
+ "ALIME":"La bomba que manda el pescado a la cocina.",
+ "TELEC":"Los tableros con botones y cables que prenden y controlan las máquinas.",
+}
 SIST_ORDEN = {"GEPOT":1,"COMPR":2,"BOMVA":3,"IBODE":4,"TRAMP":5,"SINEU":6,
               "DESAG":1,"TRAMA":2,"SPESA":3,"TOBOG":4,"POALM":5,"TMECA":6,"ALIME":7,"TELEC":8}
 SIST_DESC = {
@@ -60,7 +90,7 @@ def oracion(t):
 sistemas = {}
 for _, r in inv.iterrows():
     sistemas[r.Sistema_cod] = dict(codigo=r.Sistema_cod, nombre=oracion(r.Sistema), etapa=r.Unidad_cod,
-                                   orden=SIST_ORDEN.get(r.Sistema_cod, 99), descripcion=SIST_DESC.get(r.Sistema_cod))
+                                   orden=SIST_ORDEN.get(r.Sistema_cod, 99), descripcion=SIST_DESC.get(r.Sistema_cod), explicacion=SIST_SIMPLE.get(r.Sistema_cod))
 activos = []
 for _, r in inv.iterrows():
     a = dict(inv_id=int(r.ID), sap=clean(r.SAP), sap_padre=clean(r.SAP_padre),
@@ -77,7 +107,7 @@ for _, r in inv.iterrows():
         if a[k] is not None: a[k] = int(a[k])
     activos.append(a)
 
-etapas = [dict(codigo=c,nombre=n,orden=o,estado=e,descripcion=d,entrada=i,salida=s) for c,n,o,e,d,i,s in ETAPAS]
+etapas = [dict(codigo=c,nombre=n,orden=o,estado=e,descripcion=d,explicacion=ETAPA_SIMPLE.get(c),entrada=i,salida=s) for c,n,o,e,d,i,s in ETAPAS]
 json.dump(dict(etapas=etapas, sistemas=sorted(sistemas.values(), key=lambda x:(x["etapa"],x["orden"])), activos=activos),
           open("src/data/seed.json","w",encoding="utf-8"), ensure_ascii=False, indent=1)
 
@@ -95,20 +125,22 @@ L = ["-- =====================================================================",
      "begin;", "", "-- ---------- 1. ESQUEMA Y SEGURIDAD ----------", esquema.strip(), "",
      "-- ---------- 2. DATOS INICIALES (Fase 1: Descarga y Recepción) ----------"]
 for e in etapas:
-    L.append(f"insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ({q(e['codigo'])},{q(e['nombre'])},{e['orden']},{q(e['estado'])},{q(e['descripcion'])},{q(e['entrada'])},{q(e['salida'])}) on conflict (codigo) do nothing;")
+    L.append(f"insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ({q(e['codigo'])},{q(e['nombre'])},{e['orden']},{q(e['estado'])},{q(e['descripcion'])},{q(e['explicacion'])},{q(e['entrada'])},{q(e['salida'])}) on conflict (codigo) do update set explicacion = excluded.explicacion;")
 for s in sistemas.values():
-    L.append(f"insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select {q(s['codigo'])},{q(s['nombre'])},id,{s['orden']},{q(s['descripcion'])} from etapas where codigo={q(s['etapa'])} on conflict (codigo) do nothing;")
+    L.append(f"insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select {q(s['codigo'])},{q(s['nombre'])},id,{s['orden']},{q(s['descripcion'])},{q(s['explicacion'])} from etapas where codigo={q(s['etapa'])} on conflict (codigo) do update set explicacion = excluded.explicacion;")
 cols = ["inv_id","sap","sap_padre","clasificacion","familia","descripcion","placa","marca","modelo","serie","linea","dato_tecnico","valor","unidad_medida","tipo_dato","potencia_kw","observacion","inventariador","fecha_registro","foto_url","pendientes"]
 for a in activos:
     L.append(f"insert into activos ({','.join(cols)},sistema_id) select {','.join(q(a[c]) for c in cols)},id from sistemas where codigo={q(a['sistema'])} on conflict (inv_id) do nothing;")
 L.append("")
 L.append("commit;")
 L.append("")
-L.append("-- ---------- 3. ROLES DE USUARIO (ejecutar después de crear cada usuario en Authentication) ----------")
-L.append("-- Cambia el correo y el rol ('lector' | 'tecnico' | 'admin') y ejecuta solo estas líneas:")
-L.append("-- insert into perfiles (user_id, nombre, rol)")
-L.append("--   select id, 'Ing. Caro', 'admin' from auth.users where email = 'correo@empresa.com'")
-L.append("--   on conflict (user_id) do update set rol = excluded.rol, nombre = excluded.nombre;")
+L.append("-- ---------- 3. PRIMER JEFE (ejecutar UNA vez, después de crear su usuario en Authentication) ----------")
+L.append("-- 1) Supabase > Authentication > Users > Add user (marca Auto Confirm User).")
+L.append("-- 2) Cambia el correo de abajo, selecciona estas 2 líneas y dale Run.")
+L.append("-- 3) Los demás usuarios (delegados) se crean igual en Authentication y el jefe les asigna")
+L.append("--    el rol y el área desde la app, en la pantalla 'Equipo'.")
+L.append("-- update perfiles set rol = 'admin', nombre = 'Ing. Caro'")
+L.append("--   where email = 'correo@empresa.com';")
 L.append("")
 L.append("-- Verificación: debe devolver 11 etapas, 14 sistemas y 126 activos.")
 L.append("select (select count(*) from etapas) as etapas, (select count(*) from sistemas) as sistemas, (select count(*) from activos) as activos;")

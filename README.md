@@ -7,16 +7,26 @@ Stack: **Vite + React + TypeScript** (frontend en Vercel) y **Supabase** (Postgr
 
 ## Qué hace
 
+**Primero se inicia sesión.** Sin login no se ve nada; cada persona ve solo lo que le toca.
+
+| Rol | Qué ve y qué puede hacer |
+|---|---|
+| **Jefe de planta** (`admin`) | Todas las áreas, todos los problemas reportados, datos por completar y la pantalla **Equipo** para asignar roles y áreas. |
+| **Delegado de área** (`delegado`) | Entra directo a **su área** (p. ej. Recepción). Ve solo esas máquinas, cambia su estado y reporta problemas. |
+| Usuario nuevo (sin rol) | Ve un aviso: “el jefe todavía no te asignó un área”. |
+
 | Pantalla | Para qué sirve |
 |---|---|
-| **Proceso** (`/`) | Las 11 etapas de la planta en orden. Descarga y Recepción se pueden abrir; el resto aparece "en desarrollo". |
-| **Etapa** (`/etapa/:codigo`) | Los sistemas de la etapa en orden de proceso. Al hacer clic en uno se ven sus equipos con sus ítems mantenibles. |
-| **Ficha de activo** (`/activo/:id`) | Datos técnicos (SAP, marca, modelo, serie, potencia/capacidad), equipo padre o ítems hijos, foto en SharePoint de Quant, estado y **registro de fallas** (síntoma, causa raíz, acción, horas de parada). |
-| **Activos** (`/activos`) | Buscador con filtros por sistema, tipo y pendientes. |
-| **Calidad de datos** (`/calidad`) | Indicadores de lo que falta en el inventario, por sistema y por tipo de dato. |
-| **Pendientes de campo** (`/pendientes`) | Checklist imprimible para verificar datos en planta con el Ing. Caro. |
+| **Inicio** (jefe) | Resumen de la planta y “El viaje de la anchoveta”: las 11 etapas con una explicación sencilla. |
+| **Área** | Paso 1: elegir una parte del área. Paso 2: tocar una máquina. |
+| **Máquina** | Semáforo (funciona bien / en observación / malograda), botón **Reportar un problema** (3 pasos), sus partes, historial y datos técnicos. |
+| **Problemas** | Lista de reportes, lo más nuevo primero. |
+| **Por completar** | Datos que faltan en el inventario, para imprimir y llevar a campo. |
+| **Buscar** | Buscar por nombre, marca o código SAP. |
+| **Equipo** (jefe) | Asignar rol y área a cada persona. |
+| **¿Cómo se usa?** | Guía de 4 pasos según el rol. |
 
-Sin variables de Supabase, la app corre en **modo demo** con los 126 activos del inventario incluidos en `src/data/seed.json`. En ese modo las fallas se guardan solo en el navegador.
+Sin variables de Supabase, la app corre en **modo demo**: en la pantalla de ingreso se elige un usuario de prueba (jefe, delegada de Recepción, delegado de Descarga o un usuario sin rol).
 
 ## Correr en local
 
@@ -27,15 +37,16 @@ npm run dev          # http://localhost:5173
 
 ## 1. Supabase (un solo archivo SQL)
 
-Toda la base de datos (tablas, seguridad RLS y los 126 activos) está en **`supabase/exalmar_setup.sql`**.
+Toda la base de datos (tablas, roles, seguridad RLS y los 126 activos) está en **`supabase/exalmar_setup.sql`**.
 
-1. Crea el proyecto en https://supabase.com (con la cuenta o el correo de la empresa).
-2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**.
-   Al final debe mostrar: `11 etapas · 14 sistemas · 126 activos`. Se puede ejecutar de nuevo sin borrar ni duplicar nada.
-3. En **Authentication › Users › Add user** (marca *Auto Confirm User*), crea los usuarios que podrán registrar fallas y cambiar estados.
-4. En **Project Settings › API**, copia el `Project URL` y la `anon public key`.
-
-Cualquiera con el enlace puede **leer**, pero solo los usuarios autenticados pueden **escribir**.
+1. Crea el proyecto en https://supabase.com con la cuenta de la empresa.
+2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**. Al final debe mostrar `11 etapas · 14 sistemas · 126 activos`. Se puede ejecutar de nuevo sin duplicar nada.
+3. **Primer jefe:** en **Authentication › Users › Add user**, crea su usuario (marca *Auto Confirm User*). Luego ejecuta en el SQL Editor la sección 3 que está al final del archivo, cambiando el correo:
+   ```sql
+   update perfiles set rol = 'admin', nombre = 'Ing. Caro' where email = 'correo@empresa.com';
+   ```
+4. **Delegados:** créalos igual en Authentication. Aparecen como “Nuevo” en la pantalla **Equipo** de la app, y ahí el jefe les asigna el rol y el área.
+5. En **Project Settings › API**, copia el `Project URL` y la `anon public key`.
 
 ## 2. Variables de entorno
 

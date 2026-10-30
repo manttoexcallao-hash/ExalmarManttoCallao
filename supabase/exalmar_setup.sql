@@ -7,9 +7,13 @@
 begin;
 
 -- ---------- 1. ESQUEMA Y SEGURIDAD ----------
--- Exalmar · Planta Callao · Gestión de activos de mantenimiento (Fase 1)
--- Jerarquía compatible con Quant / SAP: Etapa (Unidad) > Sistema > Equipo > Ítem mantenible
+-- Exalmar · Planta Callao · Gestión de activos de mantenimiento
+-- Jerarquía compatible con Quant / SAP: Etapa (área) > Sistema > Equipo > Ítem mantenible
+-- Roles: JEFE (admin) ve y edita todo · DELEGADO ve y reporta solo en su área.
 
+-- =====================================================================
+-- 1. TABLAS
+-- =====================================================================
 create table if not exists etapas (
   id          bigint generated always as identity primary key,
   codigo      text not null unique,
@@ -17,9 +21,11 @@ create table if not exists etapas (
   orden       int  not null,
   estado      text not null default 'en_desarrollo' check (estado in ('activo','en_desarrollo')),
   descripcion text,
+  explicacion text,                          -- explicación en lenguaje simple
   entrada     text,
   salida      text
 );
+alter table etapas add column if not exists explicacion text;
 
 create table if not exists sistemas (
   id          bigint generated always as identity primary key,
@@ -27,8 +33,11 @@ create table if not exists sistemas (
   nombre      text not null,
   etapa_id    bigint not null references etapas(id) on delete cascade,
   orden       int not null default 99,
-  descripcion text
+  descripcion text,
+  explicacion text
 );
+alter table sistemas add column if not exists explicacion text;
+create index if not exists sistemas_etapa_idx on sistemas(etapa_id);
 
 -- Equipos e ítems mantenibles en una sola tabla; el ítem apunta a su equipo por N° SAP.
 create table if not exists activos (
@@ -63,7 +72,19 @@ create index if not exists activos_sistema_idx on activos(sistema_id);
 create index if not exists activos_sap_idx on activos(sap);
 create index if not exists activos_sap_padre_idx on activos(sap_padre);
 
--- Fase 2: registro de fallas desde piso
+-- Usuarios de la app. Se crea solo (pendiente) cuando el jefe agrega un usuario en
+-- Supabase > Authentication; luego el jefe le asigna rol y área desde la app.
+create table if not exists perfiles (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  email      text,
+  nombre     text,
+  rol        text check (rol in ('admin','delegado')),          -- null = pendiente
+  etapa_id   bigint references etapas(id) on delete set null,   -- área del delegado
+  created_at timestamptz not null default now(),
+  constraint delegado_con_area check (rol is distinct from 'delegado' or etapa_id is not null)
+);
+create index if not exists perfiles_etapa_idx on perfiles(etapa_id);
+
 create table if not exists fallas (
   id              bigint generated always as identity primary key,
   activo_id       bigint not null references activos(id) on delete cascade,
@@ -72,10 +93,12 @@ create table if not exists fallas (
   causa_raiz      text,
   accion          text,
   horas_parada    numeric check (horas_parada is null or horas_parada >= 0),
+  maquina_parada  boolean not null default false,
   reportado_por   text,
   created_by      uuid default auth.uid() references auth.users(id) on delete set null,
   created_at      timestamptz not null default now()
 );
+alter table fallas add column if not exists maquina_parada boolean not null default false;
 create index if not exists fallas_activo_idx on fallas(activo_id);
 create index if not exists fallas_created_by_idx on fallas(created_by);
 
@@ -87,7 +110,6 @@ create table if not exists repuestos (
   tiempo_entrega_dias  int,
   stock_minimo         int
 );
-
 create index if not exists repuestos_activo_idx on repuestos(activo_id);
 
 create table if not exists documentos (
@@ -100,31 +122,65 @@ create table if not exists documentos (
 );
 create index if not exists documentos_activo_idx on documentos(activo_id);
 create index if not exists documentos_etapa_idx on documentos(etapa_id);
-create index if not exists sistemas_etapa_idx on sistemas(etapa_id);
 
--- ---------------------------------------------------------------------
--- Usuarios y roles: lector (solo ve), tecnico (registra fallas y cambia estado),
--- admin (edita todo). Un usuario sin fila en perfiles solo puede leer.
--- ---------------------------------------------------------------------
-create table if not exists perfiles (
-  user_id    uuid primary key references auth.users(id) on delete cascade,
-  nombre     text,
-  rol        text not null default 'lector' check (rol in ('lector','tecnico','admin')),
-  created_at timestamptz not null default now()
-);
+create or replace function tocar_updated_at() returns trigger language plpgsql set search_path = '' as $$
+begin new.updated_at = now(); return new; end $$;
+drop trigger if exists activos_updated on activos;
+create trigger activos_updated before update on activos for each row execute function tocar_updated_at();
 
--- La función vive en un esquema que NO se expone por la API (no se puede llamar por /rpc).
+-- =====================================================================
+-- 2. FUNCIONES DE PERMISOS (esquema "privado": no se exponen por la API)
+-- =====================================================================
 create schema if not exists privado;
 revoke all on schema privado from public;
 grant usage on schema privado to authenticated;
+
 create or replace function privado.rol_actual() returns text
 language sql stable security definer set search_path = '' as $$
   select rol from public.perfiles where user_id = (select auth.uid())
 $$;
-revoke all on function privado.rol_actual() from public, anon;
-grant execute on function privado.rol_actual() to authenticated;
 
--- Seguridad (RLS): lectura pública explícita; escritura según rol.
+create or replace function privado.etapa_actual() returns bigint
+language sql stable security definer set search_path = '' as $$
+  select etapa_id from public.perfiles where user_id = (select auth.uid())
+$$;
+
+-- ¿El usuario puede ver/trabajar este activo? Jefe: todos. Delegado: los de su área.
+create or replace function privado.activo_en_mi_area(p_activo bigint) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1
+    from public.perfiles p
+    join public.activos a on a.id = p_activo
+    join public.sistemas s on s.id = a.sistema_id
+    where p.user_id = (select auth.uid())
+      and (p.rol = 'admin' or (p.rol = 'delegado' and s.etapa_id = p.etapa_id))
+  )
+$$;
+
+revoke all on function privado.rol_actual() from public, anon;
+revoke all on function privado.etapa_actual() from public, anon;
+revoke all on function privado.activo_en_mi_area(bigint) from public, anon;
+grant execute on function privado.rol_actual() to authenticated;
+grant execute on function privado.etapa_actual() to authenticated;
+grant execute on function privado.activo_en_mi_area(bigint) to authenticated;
+
+-- Al crear un usuario en Authentication se crea su perfil (pendiente de rol).
+create or replace function privado.crear_perfil() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.perfiles (user_id, email, nombre)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'nombre', split_part(new.email, '@', 1)))
+  on conflict (user_id) do nothing;
+  return new;
+end $$;
+revoke all on function privado.crear_perfil() from public, anon, authenticated;
+drop trigger if exists al_crear_usuario on auth.users;
+create trigger al_crear_usuario after insert on auth.users for each row execute function privado.crear_perfil();
+
+-- =====================================================================
+-- 3. SEGURIDAD (RLS): sin login no se ve nada
+-- =====================================================================
 alter table perfiles   enable row level security;
 alter table etapas     enable row level security;
 alter table sistemas   enable row level security;
@@ -134,89 +190,96 @@ alter table repuestos  enable row level security;
 alter table documentos enable row level security;
 
 do $$
-declare t text;
+declare t text; p record;
 begin
-  -- limpiar políticas de versiones anteriores
-  foreach t in array array['etapas','sistemas','activos','fallas','repuestos','documentos'] loop
-    execute format('drop policy if exists "escritura autenticados" on %I', t);
-    execute format('drop policy if exists "lectura publica" on %I', t);
-    execute format('create policy "lectura publica" on %I for select to anon, authenticated using (true)', t);
+  -- borrar todas las políticas anteriores para dejar solo las de este archivo
+  for p in select policyname, tablename from pg_policies
+           where schemaname = 'public'
+             and tablename in ('perfiles','etapas','sistemas','activos','fallas','repuestos','documentos') loop
+    execute format('drop policy %I on %I', p.policyname, p.tablename);
   end loop;
-  -- catálogos: solo admin crea, edita o borra
+
+  -- mapa del proceso (etapas y sistemas): cualquier usuario con rol asignado
+  foreach t in array array['etapas','sistemas'] loop
+    execute format('create policy "ver con rol" on %I for select to authenticated using ((select privado.rol_actual()) is not null)', t);
+  end loop;
+
+  -- solo el jefe modifica catálogos
   foreach t in array array['etapas','sistemas','repuestos','documentos'] loop
-    execute format('drop policy if exists "admin inserta" on %I', t);
-    execute format('drop policy if exists "admin edita" on %I', t);
-    execute format('drop policy if exists "admin borra" on %I', t);
-    execute format('create policy "admin inserta" on %I for insert to authenticated with check ((select privado.rol_actual()) = ''admin'')', t);
-    execute format('create policy "admin edita" on %I for update to authenticated using ((select privado.rol_actual()) = ''admin'') with check ((select privado.rol_actual()) = ''admin'')', t);
-    execute format('create policy "admin borra" on %I for delete to authenticated using ((select privado.rol_actual()) = ''admin'')', t);
+    execute format('create policy "jefe inserta" on %I for insert to authenticated with check ((select privado.rol_actual()) = ''admin'')', t);
+    execute format('create policy "jefe edita" on %I for update to authenticated using ((select privado.rol_actual()) = ''admin'') with check ((select privado.rol_actual()) = ''admin'')', t);
+    execute format('create policy "jefe borra" on %I for delete to authenticated using ((select privado.rol_actual()) = ''admin'')', t);
   end loop;
 end $$;
 
--- activos: técnico y admin actualizan (estado); solo admin crea o borra
-drop policy if exists "tecnico edita activos" on activos;
-drop policy if exists "admin inserta activos" on activos;
-drop policy if exists "admin borra activos" on activos;
-create policy "tecnico edita activos" on activos for update to authenticated
-  using ((select privado.rol_actual()) in ('tecnico','admin'))
-  with check ((select privado.rol_actual()) in ('tecnico','admin'));
-create policy "admin inserta activos" on activos for insert to authenticated
+-- activos: el jefe ve todo; el delegado solo los de su área y puede cambiar su estado
+create policy "ver activos de mi area" on activos for select to authenticated
+  using ((select privado.activo_en_mi_area(id)));
+create policy "cambiar estado en mi area" on activos for update to authenticated
+  using ((select privado.activo_en_mi_area(id)))
+  with check ((select privado.activo_en_mi_area(id)));
+create policy "jefe inserta activos" on activos for insert to authenticated
   with check ((select privado.rol_actual()) = 'admin');
-create policy "admin borra activos" on activos for delete to authenticated
+create policy "jefe borra activos" on activos for delete to authenticated
   using ((select privado.rol_actual()) = 'admin');
 
--- fallas: técnico o admin registra a su nombre; el autor o un admin corrige o borra
-drop policy if exists "tecnico registra fallas" on fallas;
-drop policy if exists "autor edita fallas" on fallas;
-drop policy if exists "autor borra fallas" on fallas;
-create policy "tecnico registra fallas" on fallas for insert to authenticated
-  with check ((select privado.rol_actual()) in ('tecnico','admin') and created_by = (select auth.uid()));
-create policy "autor edita fallas" on fallas for update to authenticated
+-- repuestos y documentos: se ven según el área del activo
+create policy "ver repuestos de mi area" on repuestos for select to authenticated
+  using ((select privado.activo_en_mi_area(activo_id)));
+create policy "ver documentos" on documentos for select to authenticated
+  using ((select privado.rol_actual()) = 'admin'
+         or (activo_id is not null and (select privado.activo_en_mi_area(activo_id)))
+         or (etapa_id is not null and etapa_id = (select privado.etapa_actual())));
+
+-- fallas: se reportan y ven en el área propia; el autor o el jefe corrigen
+create policy "ver fallas de mi area" on fallas for select to authenticated
+  using ((select privado.activo_en_mi_area(activo_id)));
+create policy "reportar en mi area" on fallas for insert to authenticated
+  with check ((select privado.activo_en_mi_area(activo_id)) and created_by = (select auth.uid()));
+create policy "autor o jefe edita" on fallas for update to authenticated
   using (created_by = (select auth.uid()) or (select privado.rol_actual()) = 'admin')
   with check (created_by = (select auth.uid()) or (select privado.rol_actual()) = 'admin');
-create policy "autor borra fallas" on fallas for delete to authenticated
+create policy "autor o jefe borra" on fallas for delete to authenticated
   using (created_by = (select auth.uid()) or (select privado.rol_actual()) = 'admin');
 
--- perfiles: cada uno ve el suyo; admin gestiona todos
-drop policy if exists "ver mi perfil" on perfiles;
-drop policy if exists "admin gestiona perfiles" on perfiles;
-create policy "ver mi perfil" on perfiles for select to authenticated
+-- perfiles: cada uno ve el suyo; el jefe ve y asigna roles a todos
+create policy "ver mi perfil o jefe" on perfiles for select to authenticated
   using (user_id = (select auth.uid()) or (select privado.rol_actual()) = 'admin');
-create policy "admin gestiona perfiles" on perfiles for all to authenticated
+create policy "jefe asigna roles" on perfiles for update to authenticated
   using ((select privado.rol_actual()) = 'admin')
   with check ((select privado.rol_actual()) = 'admin');
+create policy "jefe borra perfiles" on perfiles for delete to authenticated
+  using ((select privado.rol_actual()) = 'admin' and user_id <> (select auth.uid()));
 
-create or replace function tocar_updated_at() returns trigger language plpgsql set search_path = '' as $$
-begin new.updated_at = now(); return new; end $$;
-drop trigger if exists activos_updated on activos;
-create trigger activos_updated before update on activos for each row execute function tocar_updated_at();
+-- sin acceso para visitantes sin login
+revoke all on etapas, sistemas, activos, fallas, repuestos, documentos, perfiles from anon;
 
 -- ---------- 2. DATOS INICIALES (Fase 1: Descarga y Recepción) ----------
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('DESCA','Descarga de materia prima',1,'activo','La chata (planta flotante) succiona la anchoveta de las bodegas de la embarcación con agua de mar y la envía a planta por mangueras submarinas.','Pescado en bodega de la embarcación','Mezcla pescado + agua de mar hacia los desaguadores') on conflict (codigo) do nothing;
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('RECEP','Recepción, pesaje y almacenamiento',2,'activo','Se separa el agua de bombeo, se pesa la materia prima por batch en tolvas y se almacena en pozas antes de alimentar a cocinas.','Pescado con agua de bombeo','Materia prima pesada hacia el tolvín de cocinas') on conflict (codigo) do nothing;
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('COCCI','Cocción',3,'en_desarrollo','Tres cocinadores de fuego indirecto calientan el pescado con vapor a 90–100 °C para coagular la proteína y liberar grasa.','Materia prima','Pescado cocido') on conflict (codigo) do nothing;
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('PRENS','Prestrainer y prensado',4,'en_desarrollo','El prestrainer drena líquido y las prensas separan la torta (sólido) del licor de prensa (líquido).','Pescado cocido','Torta de prensa + licor de prensa') on conflict (codigo) do nothing;
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('ACEIT','Separación y obtención de aceite',5,'en_desarrollo','Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola.','Licor de prensa','Aceite crudo, sólidos y agua de cola') on conflict (codigo) do nothing;
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('EVAPO','Planta evaporadora',6,'en_desarrollo','Concentra el agua de cola en efectos de evaporación para reincorporarla a la torta.','Agua de cola','Concentrado') on conflict (codigo) do nothing;
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('SECAD','Secado',7,'en_desarrollo','Secadores rotadisk, rotatubo y de aire caliente bajan la humedad de ~65 % a 7–8 %.','Torta + concentrado + sólidos','Harina seca') on conflict (codigo) do nothing;
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('MOLIE','Enfriado, purificado y molienda',8,'en_desarrollo','Enfriador, purificador y molinos dan la granulometría final y retiran impurezas.','Harina seca caliente','Harina molida') on conflict (codigo) do nothing;
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('ENSAQ','Antioxidante y ensaque',9,'en_desarrollo','Se agrega antioxidante, se pesa en sacos de 50 kg y se almacena.','Harina molida','Harina ensacada') on conflict (codigo) do nothing;
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('CALDE','Calderos',10,'en_desarrollo','Seis calderos a gas natural generan el vapor para cocción, secado y evaporación.','Gas natural + agua tratada','Vapor') on conflict (codigo) do nothing;
-insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ('PAMA','Tratamiento de efluentes (PAMA)',11,'en_desarrollo','Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.','Agua de bombeo','Agua tratada + sólidos y aceite recuperados') on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'BOMVA','Bombas de vacio',id,3,'Bombas de vacío del sistema Fishman de succión.' from etapas where codigo='DESCA' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'COMPR','Sistema de compresión',id,2,'Compresores que generan el flujo para el sistema de descarga.' from etapas where codigo='DESCA' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'GEPOT','Generacion de potencia',id,1,'Motores de combustión que dan energía a la chata.' from etapas where codigo='DESCA' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'IBODE','Inundación de bodegas',id,4,'Bombas de cebado y baldeo para inundar las bodegas.' from etapas where codigo='DESCA' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'SINEU','Sistema neumático de valvulas',id,6,'Compresores auxiliares y válvulas neumáticas.' from etapas where codigo='DESCA' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'TRAMP','Transporte de materia prima',id,5,'Mangueras de succión y tanques de transferencia.' from etapas where codigo='DESCA' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'ALIME','Alimentación de materia prima',id,7,'Bomba lamella y tolva que alimentan al tolvín de cocinas.' from etapas where codigo='RECEP' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'DESAG','Desaguado de materia prima',id,1,'Desaguadores rotativos y vibratorios que separan el agua de bombeo.' from etapas where codigo='RECEP' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'POALM','Pozas de almacenamiento',id,5,'Pozas de almacenamiento y sus helicoidales extractores.' from etapas where codigo='RECEP' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'SPESA','Sistema de pesaje',id,3,'Tolvas de pesaje por batch, tableros e impresoras de reporte.' from etapas where codigo='RECEP' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'TELEC','Tableros electricos',id,8,'Tableros de fuerza, control y variadores de la zona de recepción.' from etapas where codigo='RECEP' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'TMECA','Transportadores mecanicos',id,6,'Transportadores helicoidales colectores de pozas.' from etapas where codigo='RECEP' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'TOBOG','Toboganes',id,4,'Toboganes que guían la materia prima a las pozas.' from etapas where codigo='RECEP' on conflict (codigo) do nothing;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select 'TRAMA','Transporte de materia prima',id,2,'Transportadores de malla y rastra.' from etapas where codigo='RECEP' on conflict (codigo) do nothing;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('DESCA','Descarga de materia prima',1,'activo','La chata (planta flotante) succiona la anchoveta de las bodegas de la embarcación con agua de mar y la envía a planta por mangueras submarinas.','El barco llega con la anchoveta. Una plataforma en el mar, llamada chata, la jala con agua de mar por mangueras grandes, como un aspirador gigante, hasta la planta.','Pescado en bodega de la embarcación','Mezcla pescado + agua de mar hacia los desaguadores') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('RECEP','Recepción, pesaje y almacenamiento',2,'activo','Se separa el agua de bombeo, se pesa la materia prima por batch en tolvas y se almacena en pozas antes de alimentar a cocinas.','Al llegar, se le quita el agua al pescado, se pesa para saber cuánto llegó y se guarda en pozas, como piscinas, hasta que toque cocinarlo.','Pescado con agua de bombeo','Materia prima pesada hacia el tolvín de cocinas') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('COCCI','Cocción',3,'en_desarrollo','Tres cocinadores de fuego indirecto calientan el pescado con vapor a 90–100 °C para coagular la proteína y liberar grasa.','El pescado se cocina con vapor, como cuando haces un sudado, para que la grasa se suelte.','Materia prima','Pescado cocido') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('PRENS','Prestrainer y prensado',4,'en_desarrollo','El prestrainer drena líquido y las prensas separan la torta (sólido) del licor de prensa (líquido).','El pescado cocido se aplasta, como al hacer puré, para separar la parte sólida del líquido.','Pescado cocido','Torta de prensa + licor de prensa') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('ACEIT','Separación y obtención de aceite',5,'en_desarrollo','Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola.','Del líquido se saca el aceite de pescado usando máquinas que giran muy rápido.','Licor de prensa','Aceite crudo, sólidos y agua de cola') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('EVAPO','Planta evaporadora',6,'en_desarrollo','Concentra el agua de cola en efectos de evaporación para reincorporarla a la torta.','El agua que sobra se calienta hasta que queda un jarabe espeso con proteína, que se aprovecha.','Agua de cola','Concentrado') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('SECAD','Secado',7,'en_desarrollo','Secadores rotadisk, rotatubo y de aire caliente bajan la humedad de ~65 % a 7–8 %.','La pasta de pescado se seca con calor hasta que queda casi sin agua.','Torta + concentrado + sólidos','Harina seca') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('MOLIE','Enfriado, purificado y molienda',8,'en_desarrollo','Enfriador, purificador y molinos dan la granulometría final y retiran impurezas.','La harina se enfría, se limpia de basura y se muele fina como azúcar.','Harina seca caliente','Harina molida') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('ENSAQ','Antioxidante y ensaque',9,'en_desarrollo','Se agrega antioxidante, se pesa en sacos de 50 kg y se almacena.','Se le pone un protector (antioxidante) y se guarda en sacos de 50 kilos.','Harina molida','Harina ensacada') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('CALDE','Calderos',10,'en_desarrollo','Seis calderos a gas natural generan el vapor para cocción, secado y evaporación.','Los calderos hacen el vapor que usan la cocina y los secadores.','Gas natural + agua tratada','Vapor') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('PAMA','Tratamiento de efluentes (PAMA)',11,'en_desarrollo','Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.','El agua usada se limpia antes de devolverla al mar, y se recupera la grasa que traía.','Agua de bombeo','Agua tratada + sólidos y aceite recuperados') on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'BOMVA','Bombas de vacio',id,3,'Bombas de vacío del sistema Fishman de succión.','Chupan el aire para que el pescado suba desde el barco.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'COMPR','Sistema de compresión',id,2,'Compresores que generan el flujo para el sistema de descarga.','Hacen aire a presión para empujar el pescado por las mangueras.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'GEPOT','Generacion de potencia',id,1,'Motores de combustión que dan energía a la chata.','Motores que dan la fuerza a toda la chata.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'IBODE','Inundación de bodegas',id,4,'Bombas de cebado y baldeo para inundar las bodegas.','Echan agua a las bodegas del barco para que el pescado flote y salga fácil.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'SINEU','Sistema neumático de valvulas',id,6,'Compresores auxiliares y válvulas neumáticas.','Abren y cierran las válvulas con aire, como interruptores.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TRAMP','Transporte de materia prima',id,5,'Mangueras de succión y tanques de transferencia.','Las mangueras y tanques por donde viaja el pescado hasta la orilla.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'ALIME','Alimentación de materia prima',id,7,'Bomba lamella y tolva que alimentan al tolvín de cocinas.','La bomba que manda el pescado a la cocina.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'DESAG','Desaguado de materia prima',id,1,'Desaguadores rotativos y vibratorios que separan el agua de bombeo.','Coladores gigantes que le quitan el agua al pescado.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'POALM','Pozas de almacenamiento',id,5,'Pozas de almacenamiento y sus helicoidales extractores.','Piscinas donde se guarda el pescado; un tornillo gigante lo saca.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'SPESA','Sistema de pesaje',id,3,'Tolvas de pesaje por batch, tableros e impresoras de reporte.','Balanzas gigantes que pesan el pescado para saber cuánto llegó.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TELEC','Tableros electricos',id,8,'Tableros de fuerza, control y variadores de la zona de recepción.','Los tableros con botones y cables que prenden y controlan las máquinas.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TMECA','Transportadores mecanicos',id,6,'Transportadores helicoidales colectores de pozas.','Tornillos gigantes que juntan el pescado de las pozas.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TOBOG','Toboganes',id,4,'Toboganes que guían la materia prima a las pozas.','Resbaladeras que llevan el pescado a cada poza.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TRAMA','Transporte de materia prima',id,2,'Transportadores de malla y rastra.','Fajas con malla que llevan el pescado y terminan de escurrirlo.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 4518,45989,null,'equipo','Bomba vacio','BOMBA VACIO / SISTEMA FISHMAN / LINEA NORTE','90300001662','VOONER','BG20',null,'Norte','800 RPM',800.0,'RPM','Velocidad',null,'SISTEMA DE VACIO LADO NORTE','Wilson Silva','2026-08-13','https://quantservice.sharepoint.com/sites/PE01ConfiabilidadQuant/Lists/RegistroFotosInventarioEquipos/DispForm.aspx?ID=4650','Sin N° serie',id from sistemas where codigo='BOMVA' on conflict (inv_id) do nothing;
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 4631,45426,null,'equipo','Bomba vacio','BOMBA VACIO / SISTEMA FISHMAN / LINEA SUR','90300001607','VOONER','BG20',null,'Sur','800 rpm',800.0,'RPM','Velocidad',null,'SISTEMA DE VACIO LADO SUR','Wilson Silva','2026-08-13','https://quantservice.sharepoint.com/sites/PE01ConfiabilidadQuant/Lists/RegistroFotosInventarioEquipos/DispForm.aspx?ID=4763','Sin N° serie',id from sistemas where codigo='BOMVA' on conflict (inv_id) do nothing;
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 6164,45884,31212,'equipo','Tomafuerza mecanico','TOMA FUERZA / BOMBA VACIO / MOTOR DOOSAN - LINEA SUR','90300001608','TWIN-DISC','SP214P1','2047141','Sur',null,null,null,null,null,null,'Roosevelt Tejada','2026-09-02','https://quantservice.sharepoint.com/sites/PE01ConfiabilidadQuant/Lists/RegistroFotosInventarioEquipos/DispForm.aspx?ID=6312','Sin dato técnico (potencia/capacidad)',id from sistemas where codigo='BOMVA' on conflict (inv_id) do nothing;
@@ -346,11 +409,13 @@ insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,plac
 
 commit;
 
--- ---------- 3. ROLES DE USUARIO (ejecutar después de crear cada usuario en Authentication) ----------
--- Cambia el correo y el rol ('lector' | 'tecnico' | 'admin') y ejecuta solo estas líneas:
--- insert into perfiles (user_id, nombre, rol)
---   select id, 'Ing. Caro', 'admin' from auth.users where email = 'correo@empresa.com'
---   on conflict (user_id) do update set rol = excluded.rol, nombre = excluded.nombre;
+-- ---------- 3. PRIMER JEFE (ejecutar UNA vez, después de crear su usuario en Authentication) ----------
+-- 1) Supabase > Authentication > Users > Add user (marca Auto Confirm User).
+-- 2) Cambia el correo de abajo, selecciona estas 2 líneas y dale Run.
+-- 3) Los demás usuarios (delegados) se crean igual en Authentication y el jefe les asigna
+--    el rol y el área desde la app, en la pantalla 'Equipo'.
+-- update perfiles set rol = 'admin', nombre = 'Ing. Caro'
+--   where email = 'correo@empresa.com';
 
 -- Verificación: debe devolver 11 etapas, 14 sistemas y 126 activos.
 select (select count(*) from etapas) as etapas, (select count(*) from sistemas) as sistemas, (select count(*) from activos) as activos;

@@ -1,68 +1,80 @@
-import { NavLink, Route, Routes, Link } from 'react-router-dom'
-import { modoDemo, supabase } from './lib/data'
+import { useState } from 'react'
+import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import Icono from './components/Icono'
+import Ayuda from './components/Ayuda'
 import { useCatalogo } from './lib/contexto'
-import Proceso from './pages/Proceso'
-import EtapaPage from './pages/Etapa'
-import ActivoPage from './pages/Activo'
-import Activos from './pages/Activos'
-import Calidad from './pages/Calidad'
-import Pendientes from './pages/Pendientes'
+import { modoDemo } from './lib/data'
+import { ROLES } from './lib/util'
 import Login from './pages/Login'
+import SinRol from './pages/SinRol'
+import Inicio from './pages/Inicio'
+import Area from './pages/Area'
+import Maquina from './pages/Maquina'
+import Reportes from './pages/Reportes'
+import Pendientes from './pages/Pendientes'
+import Buscar from './pages/Buscar'
+import Equipo from './pages/Equipo'
 
 export default function App() {
-  const { cargando, error, sesion } = useCatalogo()
+  const { iniciando, perfil, cargando, error, esJefe, miEtapa, salir } = useCatalogo()
+  const [ayuda, setAyuda] = useState(false)
+
+  if (iniciando) return <p className="vacio">Cargando…</p>
+  if (!perfil) return <Login />
+  if (!perfil.rol) return <SinRol />
+
   return (
     <div className="app">
       <header className="topbar">
         <Link to="/" className="marca">
-          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden>
-            <rect width="32" height="32" rx="7" fill="currentColor" />
-            <path d="M6 19c4-6 8-6 10 0s6 6 10 0" fill="none" stroke="#5ec4c9" strokeWidth="3" strokeLinecap="round" />
-          </svg>
+          <span className="logo"><Icono nombre="gota" tam={20} /></span>
           <span>
             <strong>Exalmar</strong> · Planta Callao
-            <small>Gestión de activos de mantenimiento</small>
+            <small>Cuidado de máquinas</small>
           </span>
         </Link>
-        <nav>
-          <NavLink to="/" end>Proceso</NavLink>
-          <NavLink to="/activos">Activos</NavLink>
-          <NavLink to="/calidad">Calidad de datos</NavLink>
-          <NavLink to="/pendientes">Pendientes de campo</NavLink>
+        <nav aria-label="Menú principal">
+          <NavLink to="/" end><Icono nombre="casa" tam={18} />{esJefe ? 'Inicio' : 'Mi área'}</NavLink>
+          <NavLink to="/reportes"><Icono nombre="alerta" tam={18} />Problemas</NavLink>
+          <NavLink to="/pendientes"><Icono nombre="lista" tam={18} />Por completar</NavLink>
+          <NavLink to="/buscar"><Icono nombre="lupa" tam={18} />Buscar</NavLink>
+          {esJefe && <NavLink to="/equipo"><Icono nombre="equipo" tam={18} />Equipo</NavLink>}
         </nav>
-        <div className="sesion">
-          {modoDemo ? (
-            <span className="badge demo" title="Sin Supabase configurado: datos locales del inventario">Modo demo</span>
-          ) : sesion ? (
-            <button type="button" className="btn ghost" onClick={() => supabase!.auth.signOut()}>
-              Salir ({sesion.user.email})
-            </button>
-          ) : (
-            <NavLink to="/login" className="btn ghost">Ingresar</NavLink>
-          )}
+        <div className="usuario">
+          <button type="button" className="btn ghost claro" onClick={() => setAyuda(true)}>
+            <Icono nombre="ayuda" tam={18} /> ¿Cómo se usa?
+          </button>
+          <span className="chip-usuario" title={perfil.email ?? ''}>
+            <Icono nombre="persona" tam={18} />
+            <span>
+              {perfil.nombre ?? perfil.email}
+              <small>{ROLES[perfil.rol].nombre}{miEtapa ? ` · ${miEtapa.nombre}` : ''}{modoDemo ? ' · demo' : ''}</small>
+            </span>
+          </span>
+          <button type="button" className="btn ghost claro" onClick={() => salir()} aria-label="Salir">
+            <Icono nombre="salir" tam={18} />
+          </button>
         </div>
       </header>
       <main>
+        {error && <div className="alerta">No se pudo cargar la información: {error}</div>}
         {cargando ? (
-          <p className="vacio">Cargando inventario…</p>
-        ) : error ? (
-          <div className="alerta">No se pudo cargar la base de datos: {error}</div>
+          <p className="vacio">Cargando máquinas…</p>
         ) : (
           <Routes>
-            <Route path="/" element={<Proceso />} />
-            <Route path="/etapa/:codigo" element={<EtapaPage />} />
-            <Route path="/activo/:id" element={<ActivoPage />} />
-            <Route path="/activos" element={<Activos />} />
-            <Route path="/calidad" element={<Calidad />} />
+            <Route path="/" element={<Inicio />} />
+            <Route path="/area/:codigo" element={<Area />} />
+            <Route path="/maquina/:id" element={<Maquina />} />
+            <Route path="/reportes" element={<Reportes />} />
             <Route path="/pendientes" element={<Pendientes />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="*" element={<p className="vacio">Página no encontrada. <Link to="/">Volver al proceso</Link></p>} />
+            <Route path="/buscar" element={<Buscar />} />
+            <Route path="/equipo" element={esJefe ? <Equipo /> : <Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         )}
       </main>
-      <footer>
-        Proyecto Universidad Autónoma del Perú × Exalmar · Fase 1: Descarga y Recepción · Inventario base levantado por Quant (jul–set 2026)
-      </footer>
+      <footer>Universidad Autónoma del Perú × Exalmar · Fase 1: Descarga y Recepción</footer>
+      {ayuda && <Ayuda onCerrar={() => setAyuda(false)} />}
     </div>
   )
 }
