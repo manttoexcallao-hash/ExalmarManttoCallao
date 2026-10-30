@@ -73,10 +73,11 @@ create table if not exists fallas (
   accion          text,
   horas_parada    numeric check (horas_parada is null or horas_parada >= 0),
   reportado_por   text,
-  created_by      uuid default auth.uid(),
+  created_by      uuid default auth.uid() references auth.users(id) on delete set null,
   created_at      timestamptz not null default now()
 );
 create index if not exists fallas_activo_idx on fallas(activo_id);
+create index if not exists fallas_created_by_idx on fallas(created_by);
 
 create table if not exists repuestos (
   id                   bigint generated always as identity primary key,
@@ -101,7 +102,30 @@ create index if not exists documentos_activo_idx on documentos(activo_id);
 create index if not exists documentos_etapa_idx on documentos(etapa_id);
 create index if not exists sistemas_etapa_idx on sistemas(etapa_id);
 
--- Seguridad: lectura pública (prototipo); escritura solo para usuarios autenticados.
+-- ---------------------------------------------------------------------
+-- Usuarios y roles: lector (solo ve), tecnico (registra fallas y cambia estado),
+-- admin (edita todo). Un usuario sin fila en perfiles solo puede leer.
+-- ---------------------------------------------------------------------
+create table if not exists perfiles (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  nombre     text,
+  rol        text not null default 'lector' check (rol in ('lector','tecnico','admin')),
+  created_at timestamptz not null default now()
+);
+
+-- La función vive en un esquema que NO se expone por la API (no se puede llamar por /rpc).
+create schema if not exists privado;
+revoke all on schema privado from public;
+grant usage on schema privado to authenticated;
+create or replace function privado.rol_actual() returns text
+language sql stable security definer set search_path = '' as $$
+  select rol from public.perfiles where user_id = (select auth.uid())
+$$;
+revoke all on function privado.rol_actual() from public, anon;
+grant execute on function privado.rol_actual() to authenticated;
+
+-- Seguridad (RLS): lectura pública explícita; escritura según rol.
+alter table perfiles   enable row level security;
 alter table etapas     enable row level security;
 alter table sistemas   enable row level security;
 alter table activos    enable row level security;
@@ -112,13 +136,55 @@ alter table documentos enable row level security;
 do $$
 declare t text;
 begin
+  -- limpiar políticas de versiones anteriores
   foreach t in array array['etapas','sistemas','activos','fallas','repuestos','documentos'] loop
-    execute format('drop policy if exists "lectura publica" on %I', t);
-    execute format('create policy "lectura publica" on %I for select using (true)', t);
     execute format('drop policy if exists "escritura autenticados" on %I', t);
-    execute format('create policy "escritura autenticados" on %I for all to authenticated using (true) with check (true)', t);
+    execute format('drop policy if exists "lectura publica" on %I', t);
+    execute format('create policy "lectura publica" on %I for select to anon, authenticated using (true)', t);
+  end loop;
+  -- catálogos: solo admin crea, edita o borra
+  foreach t in array array['etapas','sistemas','repuestos','documentos'] loop
+    execute format('drop policy if exists "admin inserta" on %I', t);
+    execute format('drop policy if exists "admin edita" on %I', t);
+    execute format('drop policy if exists "admin borra" on %I', t);
+    execute format('create policy "admin inserta" on %I for insert to authenticated with check ((select privado.rol_actual()) = ''admin'')', t);
+    execute format('create policy "admin edita" on %I for update to authenticated using ((select privado.rol_actual()) = ''admin'') with check ((select privado.rol_actual()) = ''admin'')', t);
+    execute format('create policy "admin borra" on %I for delete to authenticated using ((select privado.rol_actual()) = ''admin'')', t);
   end loop;
 end $$;
+
+-- activos: técnico y admin actualizan (estado); solo admin crea o borra
+drop policy if exists "tecnico edita activos" on activos;
+drop policy if exists "admin inserta activos" on activos;
+drop policy if exists "admin borra activos" on activos;
+create policy "tecnico edita activos" on activos for update to authenticated
+  using ((select privado.rol_actual()) in ('tecnico','admin'))
+  with check ((select privado.rol_actual()) in ('tecnico','admin'));
+create policy "admin inserta activos" on activos for insert to authenticated
+  with check ((select privado.rol_actual()) = 'admin');
+create policy "admin borra activos" on activos for delete to authenticated
+  using ((select privado.rol_actual()) = 'admin');
+
+-- fallas: técnico o admin registra a su nombre; el autor o un admin corrige o borra
+drop policy if exists "tecnico registra fallas" on fallas;
+drop policy if exists "autor edita fallas" on fallas;
+drop policy if exists "autor borra fallas" on fallas;
+create policy "tecnico registra fallas" on fallas for insert to authenticated
+  with check ((select privado.rol_actual()) in ('tecnico','admin') and created_by = (select auth.uid()));
+create policy "autor edita fallas" on fallas for update to authenticated
+  using (created_by = (select auth.uid()) or (select privado.rol_actual()) = 'admin')
+  with check (created_by = (select auth.uid()) or (select privado.rol_actual()) = 'admin');
+create policy "autor borra fallas" on fallas for delete to authenticated
+  using (created_by = (select auth.uid()) or (select privado.rol_actual()) = 'admin');
+
+-- perfiles: cada uno ve el suyo; admin gestiona todos
+drop policy if exists "ver mi perfil" on perfiles;
+drop policy if exists "admin gestiona perfiles" on perfiles;
+create policy "ver mi perfil" on perfiles for select to authenticated
+  using (user_id = (select auth.uid()) or (select privado.rol_actual()) = 'admin');
+create policy "admin gestiona perfiles" on perfiles for all to authenticated
+  using ((select privado.rol_actual()) = 'admin')
+  with check ((select privado.rol_actual()) = 'admin');
 
 create or replace function tocar_updated_at() returns trigger language plpgsql set search_path = '' as $$
 begin new.updated_at = now(); return new; end $$;
@@ -279,6 +345,12 @@ insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,plac
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 185,45782,30167,'item','Motorreductor','TRANSPORTADOR RASTRA / Proporcionar Energia Mecanica al Equipo','1105016','SUMITOMO',null,null,null,null,null,null,null,null,null,'Roosevelt Tejada','2026-07-13','https://quantservice.sharepoint.com/sites/PE01ConfiabilidadQuant/Lists/RegistroFotosInventarioEquipos/DispForm.aspx?ID=180','Sin N° serie; Sin dato técnico (potencia/capacidad)',id from sistemas where codigo='TRAMA' on conflict (inv_id) do nothing;
 
 commit;
+
+-- ---------- 3. ROLES DE USUARIO (ejecutar después de crear cada usuario en Authentication) ----------
+-- Cambia el correo y el rol ('lector' | 'tecnico' | 'admin') y ejecuta solo estas líneas:
+-- insert into perfiles (user_id, nombre, rol)
+--   select id, 'Ing. Caro', 'admin' from auth.users where email = 'correo@empresa.com'
+--   on conflict (user_id) do update set rol = excluded.rol, nombre = excluded.nombre;
 
 -- Verificación: debe devolver 11 etapas, 14 sistemas y 126 activos.
 select (select count(*) from etapas) as etapas, (select count(*) from sistemas) as sistemas, (select count(*) from activos) as activos;

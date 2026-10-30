@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { listarFallas, modoDemo, registrarFalla } from '../lib/data'
-import { listaPendientes, nombreCorto, useCatalogo } from '../lib/store'
+import { useCatalogo } from '../lib/contexto'
+import { listaPendientes, nombreCorto } from '../lib/util'
 import type { Activo, Falla } from '../lib/types'
 
 const ESTADOS: Record<Activo['estado'], string> = {
@@ -12,7 +13,7 @@ const ESTADOS: Record<Activo['estado'], string> = {
 
 export default function ActivoPage() {
   const { id } = useParams()
-  const { activos, sistema, etapa, hijos, padre, puedeEditar, editarActivo } = useCatalogo()
+  const { activos, sistema, etapa, hijos, padre, puedeEditar, sesion, editarActivo } = useCatalogo()
   const a = activos.find((x) => x.id === Number(id))
   const [fallas, setFallas] = useState<Falla[]>([])
   const [msg, setMsg] = useState<string | null>(null)
@@ -136,7 +137,9 @@ export default function ActivoPage() {
           {puedeEditar ? (
             <FormFalla activoId={a.id} onGuardada={(f) => setFallas((x) => [f, ...x])} onError={setMsg} />
           ) : (
-            <p className="muted"><Link to="/login">Ingresa</Link> para registrar una falla.</p>
+            <p className="muted">
+              {sesion ? 'Tu usuario es de solo lectura. Pide al administrador el rol de técnico.' : <><Link to="/login">Ingresa</Link> para registrar una falla.</>}
+            </p>
           )}
           {modoDemo && <p className="muted nota">Modo demo: las fallas se guardan solo en este navegador.</p>}
         </section>
@@ -172,7 +175,7 @@ function FormFalla({ activoId, onGuardada, onError }: { activoId: number; onGuar
     }
   }
 
-  if (!abierto) return <button className="btn" onClick={() => setAbierto(true)}>+ Registrar falla</button>
+  if (!abierto) return <button type="button" className="btn" onClick={() => setAbierto(true)}>+ Registrar falla</button>
   return (
     <form className="form" onSubmit={enviar}>
       <label>Síntoma observado *<input name="sintoma" required placeholder="Ej.: ruido extraño en rodamiento lado accionamiento" /></label>
@@ -183,7 +186,7 @@ function FormFalla({ activoId, onGuardada, onError }: { activoId: number; onGuar
         <label>Reportado por<input name="reporta" /></label>
       </div>
       <div className="fila">
-        <button className="btn" disabled={enviando}>{enviando ? 'Guardando…' : 'Guardar'}</button>
+        <button type="submit" className="btn" disabled={enviando}>{enviando ? 'Guardando…' : 'Guardar'}</button>
         <button type="button" className="btn ghost" onClick={() => setAbierto(false)}>Cancelar</button>
       </div>
     </form>

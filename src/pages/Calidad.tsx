@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { listaPendientes, useCatalogo } from '../lib/store'
+import { useCatalogo } from '../lib/contexto'
+import { listaPendientes } from '../lib/util'
 
 export default function Calidad() {
   const { activos, sistemas, etapa } = useCatalogo()

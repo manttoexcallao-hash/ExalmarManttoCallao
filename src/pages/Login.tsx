@@ -31,7 +31,7 @@ export default function Login() {
         <label>Correo<input name="email" type="email" required autoComplete="email" /></label>
         <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>
         {error && <div className="alerta">{error}</div>}
-        <button className="btn" disabled={cargando}>{cargando ? 'Ingresando…' : 'Ingresar'}</button>
+        <button type="submit" className="btn" disabled={cargando}>{cargando ? 'Ingresando…' : 'Ingresar'}</button>
       </form>
     </section>
   )

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { listaPendientes, useCatalogo } from '../lib/store'
+import { useCatalogo } from '../lib/contexto'
+import { listaPendientes } from '../lib/util'
 
 export default function Pendientes() {
   const { activos, sistemas, etapa } = useCatalogo()
@@ -15,7 +16,7 @@ export default function Pendientes() {
           <h1>Pendientes para verificar en campo</h1>
           <p className="muted">{total} activos con datos incompletos. Imprime esta lista para la visita a planta con el Ing. Caro.</p>
         </div>
-        <button className="btn no-print" onClick={() => window.print()}>Imprimir checklist</button>
+        <button type="button" className="btn no-print" onClick={() => window.print()}>Imprimir checklist</button>
       </div>
       {grupos.map(({ s, lista }) => (
         <section key={s.id} className="panel">

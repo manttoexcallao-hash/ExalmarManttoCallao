@@ -1,6 +1,6 @@
 import { NavLink, Route, Routes, Link } from 'react-router-dom'
 import { modoDemo, supabase } from './lib/data'
-import { useCatalogo } from './lib/store'
+import { useCatalogo } from './lib/contexto'
 import Proceso from './pages/Proceso'
 import EtapaPage from './pages/Etapa'
 import ActivoPage from './pages/Activo'
@@ -34,7 +34,7 @@ export default function App() {
           {modoDemo ? (
             <span className="badge demo" title="Sin Supabase configurado: datos locales del inventario">Modo demo</span>
           ) : sesion ? (
-            <button className="btn ghost" onClick={() => supabase!.auth.signOut()}>
+            <button type="button" className="btn ghost" onClick={() => supabase!.auth.signOut()}>
               Salir ({sesion.user.email})
             </button>
           ) : (

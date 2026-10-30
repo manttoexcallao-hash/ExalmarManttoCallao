@@ -1,5 +1,6 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { listaPendientes, nombreCorto, useCatalogo } from '../lib/store'
+import { useCatalogo } from '../lib/contexto'
+import { listaPendientes, nombreCorto } from '../lib/util'
 import type { Activo } from '../lib/types'
 
 export default function EtapaPage() {
@@ -39,6 +40,7 @@ export default function EtapaPage() {
               return (
                 <li key={s.id}>
                   <button
+                    type="button"
                     className={`nodo ${sel?.id === s.id ? 'sel' : ''}`}
                     onClick={() => setParams({ s: s.codigo }, { replace: true })}
                   >

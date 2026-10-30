@@ -1,29 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { actualizarActivo, cargarCatalogo, modoDemo, supabase } from './data'
-import type { Activo, Catalogo, Etapa, Sistema } from './types'
-
-interface Ctx extends Catalogo {
-  cargando: boolean
-  error: string | null
-  sesion: Session | null
-  puedeEditar: boolean
-  sistemasDe: (etapaId: number) => Sistema[]
-  activosDe: (sistemaId: number) => Activo[]
-  sistema: (id: number) => Sistema | undefined
-  etapa: (id: number) => Etapa | undefined
-  hijos: (a: Activo) => Activo[]
-  padre: (a: Activo) => Activo | undefined
-  editarActivo: (id: number, cambios: Partial<Activo>) => Promise<void>
-}
-
-const Contexto = createContext<Ctx | null>(null)
+import type { Activo, Catalogo } from './types'
+import { Contexto, type Ctx, type Rol } from './contexto'
 
 export function CatalogoProvider({ children }: { children: ReactNode }) {
   const [cat, setCat] = useState<Catalogo>({ etapas: [], sistemas: [], activos: [] })
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [sesion, setSesion] = useState<Session | null>(null)
+  const [rol, setRol] = useState<Rol | null>(null)
 
   useEffect(() => {
     cargarCatalogo()
@@ -38,6 +24,19 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSesion(s))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!supabase || !sesion) {
+      setRol(null)
+      return
+    }
+    supabase
+      .from('perfiles')
+      .select('rol')
+      .eq('user_id', sesion.user.id)
+      .maybeSingle()
+      .then(({ data }) => setRol((data?.rol as Rol | undefined) ?? 'lector'))
+  }, [sesion])
 
   const editarActivo = useCallback(async (id: number, cambios: Partial<Activo>) => {
     await actualizarActivo(id, cambios)
@@ -58,7 +57,8 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
       cargando,
       error,
       sesion,
-      puedeEditar: modoDemo || !!sesion,
+      rol,
+      puedeEditar: modoDemo || rol === 'tecnico' || rol === 'admin',
       sistemasDe: (etapaId) => cat.sistemas.filter((s) => s.etapa_id === etapaId).sort((a, b) => a.orden - b.orden),
       activosDe: (sistemaId) => cat.activos.filter((a) => a.sistema_id === sistemaId).sort(ordenar),
       sistema: (id) => cat.sistemas.find((s) => s.id === id),
@@ -67,21 +67,7 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
       padre: (a) => (a.sap_padre == null ? undefined : porSap.get(a.sap_padre)),
       editarActivo,
     }
-  }, [cat, cargando, error, sesion, editarActivo])
+  }, [cat, cargando, error, sesion, rol, editarActivo])
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
-}
-
-export function useCatalogo() {
-  const c = useContext(Contexto)
-  if (!c) throw new Error('useCatalogo fuera de CatalogoProvider')
-  return c
-}
-
-export function listaPendientes(a: Activo): string[] {
-  return a.pendientes ? a.pendientes.split(';').map((p) => p.trim()).filter(Boolean) : []
-}
-
-export function nombreCorto(desc: string) {
-  return desc.split(' / ')[0]
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listaPendientes, useCatalogo } from '../lib/store'
+import { useCatalogo } from '../lib/contexto'
+import { listaPendientes } from '../lib/util'
 
 export default function Activos() {
   const { activos, sistemas, sistema, etapas } = useCatalogo()
@@ -25,8 +26,8 @@ export default function Activos() {
     <>
       <h1>Activos</h1>
       <div className="filtros">
-        <input placeholder="Buscar por descripción, marca, modelo, N° SAP, serie…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={sis} onChange={(e) => setSis(e.target.value)}>
+        <input type="search" aria-label="Buscar activos" placeholder="Buscar por descripción, marca, modelo, N° SAP, serie…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select aria-label="Filtrar por sistema" value={sis} onChange={(e) => setSis(e.target.value)}>
           <option value="">Todos los sistemas</option>
           {etapas.filter((e) => sistemas.some((s) => s.etapa_id === e.id)).map((e) => (
             <optgroup key={e.id} label={e.nombre}>
@@ -34,7 +35,7 @@ export default function Activos() {
             </optgroup>
           ))}
         </select>
-        <select value={clase} onChange={(e) => setClase(e.target.value)}>
+        <select aria-label="Filtrar por tipo de activo" value={clase} onChange={(e) => setClase(e.target.value)}>
           <option value="">Equipos e ítems</option>
           <option value="equipo">Solo equipos</option>
           <option value="item">Solo ítems mantenibles</option>
