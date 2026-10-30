@@ -1,0 +1,99 @@
+"""Genera src/data/seed.json y supabase/migrations/0002_seed.sql desde el inventario depurado.
+Uso: python scripts/generar_datos.py ruta/Exalmar_Callao_Fase1_Inventario_Depurado.xlsx
+"""
+import json, sys, math, datetime
+import pandas as pd
+
+xlsx = sys.argv[1]
+inv = pd.read_excel(xlsx, sheet_name="Inventario")
+
+ETAPAS = [
+  # codigo, nombre, orden, estado, descripcion, entrada, salida
+  ("DESCA","Descarga de materia prima",1,"activo","La chata (planta flotante) succiona la anchoveta de las bodegas de la embarcación con agua de mar y la envía a planta por mangueras submarinas.","Pescado en bodega de la embarcación","Mezcla pescado + agua de mar hacia los desaguadores"),
+  ("RECEP","Recepción, pesaje y almacenamiento",2,"activo","Se separa el agua de bombeo, se pesa la materia prima por batch en tolvas y se almacena en pozas antes de alimentar a cocinas.","Pescado con agua de bombeo","Materia prima pesada hacia el tolvín de cocinas"),
+  ("COCCI","Cocción",3,"en_desarrollo","Tres cocinadores de fuego indirecto calientan el pescado con vapor a 90–100 °C para coagular la proteína y liberar grasa.","Materia prima","Pescado cocido"),
+  ("PRENS","Prestrainer y prensado",4,"en_desarrollo","El prestrainer drena líquido y las prensas separan la torta (sólido) del licor de prensa (líquido).","Pescado cocido","Torta de prensa + licor de prensa"),
+  ("ACEIT","Separación y obtención de aceite",5,"en_desarrollo","Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola.","Licor de prensa","Aceite crudo, sólidos y agua de cola"),
+  ("EVAPO","Planta evaporadora",6,"en_desarrollo","Concentra el agua de cola en efectos de evaporación para reincorporarla a la torta.","Agua de cola","Concentrado"),
+  ("SECAD","Secado",7,"en_desarrollo","Secadores rotadisk, rotatubo y de aire caliente bajan la humedad de ~65 % a 7–8 %.","Torta + concentrado + sólidos","Harina seca"),
+  ("MOLIE","Enfriado, purificado y molienda",8,"en_desarrollo","Enfriador, purificador y molinos dan la granulometría final y retiran impurezas.","Harina seca caliente","Harina molida"),
+  ("ENSAQ","Antioxidante y ensaque",9,"en_desarrollo","Se agrega antioxidante, se pesa en sacos de 50 kg y se almacena.","Harina molida","Harina ensacada"),
+  ("CALDE","Calderos",10,"en_desarrollo","Seis calderos a gas natural generan el vapor para cocción, secado y evaporación.","Gas natural + agua tratada","Vapor"),
+  ("PAMA","Tratamiento de efluentes (PAMA)",11,"en_desarrollo","Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.","Agua de bombeo","Agua tratada + sólidos y aceite recuperados"),
+]
+SIST_ORDEN = {"GEPOT":1,"COMPR":2,"BOMVA":3,"IBODE":4,"TRAMP":5,"SINEU":6,
+              "DESAG":1,"TRAMA":2,"SPESA":3,"TOBOG":4,"POALM":5,"TMECA":6,"ALIME":7,"TELEC":8}
+SIST_DESC = {
+ "GEPOT":"Motores de combustión que dan energía a la chata.",
+ "COMPR":"Compresores que generan el flujo para el sistema de descarga.",
+ "BOMVA":"Bombas de vacío del sistema Fishman de succión.",
+ "IBODE":"Bombas de cebado y baldeo para inundar las bodegas.",
+ "TRAMP":"Mangueras de succión y tanques de transferencia.",
+ "SINEU":"Compresores auxiliares y válvulas neumáticas.",
+ "DESAG":"Desaguadores rotativos y vibratorios que separan el agua de bombeo.",
+ "TRAMA":"Transportadores de malla y rastra.",
+ "SPESA":"Tolvas de pesaje por batch, tableros e impresoras de reporte.",
+ "TOBOG":"Toboganes que guían la materia prima a las pozas.",
+ "POALM":"Pozas de almacenamiento y sus helicoidales extractores.",
+ "TMECA":"Transportadores helicoidales colectores de pozas.",
+ "ALIME":"Bomba lamella y tolva que alimentan al tolvín de cocinas.",
+ "TELEC":"Tableros de fuerza, control y variadores de la zona de recepción.",
+}
+
+def clean(v):
+    if v is None: return None
+    if isinstance(v, float) and math.isnan(v): return None
+    if isinstance(v, (pd.Timestamp, datetime.datetime, datetime.date)): return str(v)[:10]
+    if hasattr(v, "item"): v = v.item()
+    if isinstance(v, str) and v.strip() in ("", "-", "nan"): return None
+    return v
+
+def linea(desc):
+    d = desc.upper()
+    n, s = "NORTE" in d, "SUR" in d
+    return "Norte y Sur" if n and s else "Norte" if n else "Sur" if s else None
+
+def oracion(t):
+    t = str(t).strip().lower()
+    return t[:1].upper() + t[1:]
+
+sistemas = {}
+for _, r in inv.iterrows():
+    sistemas[r.Sistema_cod] = dict(codigo=r.Sistema_cod, nombre=oracion(r.Sistema), etapa=r.Unidad_cod,
+                                   orden=SIST_ORDEN.get(r.Sistema_cod, 99), descripcion=SIST_DESC.get(r.Sistema_cod))
+activos = []
+for _, r in inv.iterrows():
+    a = dict(inv_id=int(r.ID), sap=clean(r.SAP), sap_padre=clean(r.SAP_padre),
+             clasificacion="equipo" if r.Clasificacion=="Equipo" else "item",
+             familia=clean(r.Familia), descripcion=str(r.Descripcion).strip(), placa=clean(r.Placa),
+             marca=clean(r.Marca), modelo=clean(r.Modelo), serie=clean(r.Serie), linea=linea(str(r.Descripcion)),
+             sistema=r.Sistema_cod, dato_tecnico=clean(r.Dato_tecnico), valor=clean(r.Valor),
+             unidad_medida=clean(r.Unidad_medida), tipo_dato=clean(r.Tipo_dato), potencia_kw=clean(r.Potencia_kW),
+             observacion=clean(r.Observacion_inventario), inventariador=clean(r.Inventariador),
+             fecha_registro=clean(r.Fecha_registro), foto_url=clean(r.Foto_URL), pendientes=clean(r.Pendientes))
+    for k in ("placa","serie","modelo","marca"):
+        if a[k] is not None: a[k] = str(int(a[k])) if isinstance(a[k], float) and a[k].is_integer() else str(a[k])
+    for k in ("sap","sap_padre"):
+        if a[k] is not None: a[k] = int(a[k])
+    activos.append(a)
+
+etapas = [dict(codigo=c,nombre=n,orden=o,estado=e,descripcion=d,entrada=i,salida=s) for c,n,o,e,d,i,s in ETAPAS]
+json.dump(dict(etapas=etapas, sistemas=sorted(sistemas.values(), key=lambda x:(x["etapa"],x["orden"])), activos=activos),
+          open("src/data/seed.json","w",encoding="utf-8"), ensure_ascii=False, indent=1)
+
+def q(v):
+    if v is None: return "null"
+    if isinstance(v,(int,float)): return str(v)
+    return "'" + str(v).replace("'","''") + "'"
+L = ["-- Datos iniciales Fase 1 (generado por scripts/generar_datos.py). Fuente: inventario Quant/Exalmar jul–set 2026.",
+     "begin;"]
+for e in etapas:
+    L.append(f"insert into etapas (codigo,nombre,orden,estado,descripcion,entrada,salida) values ({q(e['codigo'])},{q(e['nombre'])},{e['orden']},{q(e['estado'])},{q(e['descripcion'])},{q(e['entrada'])},{q(e['salida'])}) on conflict (codigo) do nothing;")
+for s in sistemas.values():
+    L.append(f"insert into sistemas (codigo,nombre,etapa_id,orden,descripcion) select {q(s['codigo'])},{q(s['nombre'])},id,{s['orden']},{q(s['descripcion'])} from etapas where codigo={q(s['etapa'])} on conflict (codigo) do nothing;")
+cols = ["inv_id","sap","sap_padre","clasificacion","familia","descripcion","placa","marca","modelo","serie","linea","dato_tecnico","valor","unidad_medida","tipo_dato","potencia_kw","observacion","inventariador","fecha_registro","foto_url","pendientes"]
+for a in activos:
+    L.append(f"insert into activos ({','.join(cols)},sistema_id) select {','.join(q(a[c]) for c in cols)},id from sistemas where codigo={q(a['sistema'])} on conflict (inv_id) do nothing;")
+L.append("commit;")
+open("supabase/migrations/0002_seed.sql","w",encoding="utf-8").write("\n".join(L)+"\n")
+print(len(etapas), len(sistemas), len(activos))
