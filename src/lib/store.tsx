@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { actualizarActivo, cargarCatalogo, modoDemo, obtenerPerfil, supabase } from './data'
 import { Contexto, type Ctx } from './contexto'
 import type { Activo, Catalogo, Perfil } from './types'
@@ -14,7 +14,12 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
 
   // 1) ¿Quién está conectado?
+  // Supabase avisa "SIGNED_IN" también al volver a la pestaña o al renovar el token;
+  // solo recargamos si de verdad cambió el usuario, para no perder lo que se estaba viendo.
+  const usuarioActual = useRef<string | null | undefined>(undefined)
   const cargarPerfil = useCallback(async (userId: string | null) => {
+    if (usuarioActual.current === userId) return
+    usuarioActual.current = userId
     if (!userId) {
       setPerfil(null)
       setCat(VACIO)
@@ -43,11 +48,13 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
     )
     const { data } = supabase.auth.onAuthStateChange((evento, s) => {
       if (evento === 'SIGNED_IN' || evento === 'SIGNED_OUT') cargarPerfil(s?.user.id ?? null)
+      // TOKEN_REFRESHED / INITIAL_SESSION no cambian de usuario: no se recarga nada
     })
     return () => data.subscription.unsubscribe()
   }, [cargarPerfil])
 
-  // 2) Con un rol asignado, cargar lo que le toca ver
+  // 2) Con un rol asignado, cargar lo que le toca ver (una sola vez por usuario/rol/área)
+  const llaveCarga = perfil?.rol ? `${perfil.user_id}|${perfil.rol}|${perfil.etapa_id ?? ''}` : null
   useEffect(() => {
     if (!perfil?.rol) return
     setCargando(true)
@@ -63,7 +70,7 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setCargando(false))
-  }, [perfil])
+  }, [llaveCarga])
 
   const ingresar = useCallback(async (email: string, password: string) => {
     if (!supabase) return
@@ -85,6 +92,7 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
 
   const salir = useCallback(async () => {
     if (supabase) await supabase.auth.signOut()
+    usuarioActual.current = undefined
     try {
       sessionStorage.removeItem(CLAVE_DEMO)
     } catch {

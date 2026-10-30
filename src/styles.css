@@ -159,8 +159,38 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .maquina-icono { display: grid; place-items: center; width: 52px; height: 52px; flex-shrink: 0; border-radius: 14px; background: #eef3f7; color: var(--navy-2); }
 .maquina-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .maquina-txt b { color: var(--navy); }
-.maquina-txt small { color: var(--muted); font-size: .85rem; }
+.maquina-txt small { color: var(--muted); font-size: .85rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .maquina-pie { margin-top: .2rem; }
+
+/* ---------- Área: lista a la izquierda, detalle a la derecha ---------- */
+.area-split { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 1.2rem; align-items: start; margin-top: 1.2rem; }
+.lista-partes .seccion { margin-top: 0; font-size: 1.1rem; }
+.lista-partes ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; }
+.parte-btn { width: 100%; display: flex; align-items: center; gap: .7rem; text-align: left; padding: .7rem .8rem; border-radius: 14px; border: 2px solid var(--borde); background: var(--papel); cursor: pointer; color: var(--texto); position: relative; }
+.parte-btn:hover { border-color: var(--teal); }
+.parte-btn-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.parte-btn-txt b { font-size: .98rem; line-height: 1.2; }
+.parte-btn-txt small { color: var(--muted); font-size: .82rem; }
+.parte-flecha { color: #b3c1cd; flex-shrink: 0; }
+.parte-btn.sel { background: var(--navy); border-color: var(--navy); color: #fff; box-shadow: 0 6px 16px rgba(18,58,92,.25); }
+.parte-btn.sel small { color: #c9dceb; }
+.parte-btn.sel .parte-flecha { color: #fff; }
+.parte-btn.sel::after { content: ''; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); border: 9px solid transparent; border-left-color: var(--navy); }
+.punto-rojo { width: 10px; height: 10px; border-radius: 50%; background: var(--rojo); flex-shrink: 0; }
+.detalle { position: sticky; top: 84px; background: var(--papel); border: 2px solid var(--navy); border-radius: var(--radio); padding: 1.2rem 1.3rem; max-height: calc(100vh - 100px); overflow-y: auto; scroll-margin-top: 90px; animation: aparecer .2s ease-out; }
+@keyframes aparecer { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+.detalle-cab { border-bottom: 1px solid var(--borde); padding-bottom: .9rem; margin-bottom: .8rem; }
+.detalle-paso { display: flex; align-items: center; gap: .5rem; font-weight: 800; color: var(--teal); font-size: .9rem; }
+.detalle-paso .paso-num { width: 26px; height: 26px; font-size: .85rem; }
+.detalle-cab h2 { font-size: 1.4rem; margin: .3rem 0 .2rem; }
+.detalle-cab p { margin: 0 0 .6rem; color: #33424f; }
+.conteo { display: flex; gap: 1rem; flex-wrap: wrap; }
+.detalle-ayuda { margin: 0 0 .6rem; color: var(--muted); font-weight: 600; font-size: .92rem; }
+.filas-maquina { list-style: none; padding: 0; margin: 0; display: grid; gap: .55rem; }
+.filas-maquina .maquina { padding: .7rem .8rem; }
+.filas-maquina .maquina-icono { width: 44px; height: 44px; }
+.maquina-flecha { color: #b3c1cd; flex-shrink: 0; }
+.maquina:hover .maquina-flecha { color: var(--teal); }
 
 /* ---------- Semáforo ---------- */
 .semaforo-mini { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; font-weight: 800; white-space: nowrap; }
@@ -281,6 +311,9 @@ td { padding: .6rem; border-bottom: 1px solid #eef1f4; vertical-align: top; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
+  .area-split { grid-template-columns: 1fr; }
+  .detalle { position: static; max-height: none; scroll-margin-top: 120px; }
+  .parte-btn.sel::after { display: none; }
   .resumen { grid-template-columns: repeat(2, 1fr); }
   .estado-panel { grid-template-columns: 1fr; grid-template-areas: 'txt' 'luz' 'btn'; }
   .lista-equipo li { grid-template-columns: 1fr 1fr; }
@@ -301,6 +334,8 @@ td { padding: .6rem; border-bottom: 1px solid #eef1f4; vertical-align: top; }
   .tabla-datos div { grid-template-columns: 1fr; }
   .lista-equipo li { grid-template-columns: 1fr; }
   .opciones.dos { grid-template-columns: 1fr; }
+  .maquina-flecha { display: none; }
+  .detalle { padding: 1rem; }
   .modal-acciones .btn { flex: 1; }
 }
 

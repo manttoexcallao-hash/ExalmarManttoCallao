@@ -156,6 +156,13 @@ grant execute on function privado.rol_actual() to authenticated;
 grant execute on function privado.etapa_actual() to authenticated;
 grant execute on function privado.activo_en_mi_area(bigint) to authenticated;
 
+-- Keep-alive: consulta mínima que llama el cron diario de Vercel (api/keep-alive.ts) para que
+-- Supabase gratuito no pause el proyecto en épocas sin uso. No lee ni expone ningún dato.
+create or replace function public.keep_alive() returns timestamptz
+language sql stable security invoker set search_path = '' as $$ select now() $$;
+revoke all on function public.keep_alive() from public;
+grant execute on function public.keep_alive() to anon, authenticated;
+
 -- Al crear un usuario en Authentication se crea su perfil (pendiente de rol).
 create or replace function privado.crear_perfil() returns trigger
 language plpgsql security definer set search_path = '' as $$

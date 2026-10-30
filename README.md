@@ -64,6 +64,17 @@ VITE_SUPABASE_ANON_KEY=...
 3. En **Environment Variables**, agrega `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
 4. Haz el deploy. `vercel.json` ya redirige las rutas internas a `index.html`.
 
+## Que Supabase gratuito no se apague (keep-alive)
+
+Supabase pausa los proyectos gratuitos cuando pasan unos 7 días sin actividad, por ejemplo durante la veda. Para evitarlo:
+
+- `api/keep-alive.ts` es una función de Vercel que hace una consulta mínima (`keep_alive()`) a la base de datos.
+- En `vercel.json`, la sección `crons` hace que Vercel la ejecute **todos los días a las 8:00 a. m. (hora de Lima)**. No hay que configurar nada más: usa las mismas variables `VITE_SUPABASE_*`.
+- Para comprobarla, abre `https://TU-APP.vercel.app/api/keep-alive`. Debe responder `"ok": true`. En Vercel › Settings › Cron Jobs se ve cada ejecución.
+- Opcional: si creas la variable `CRON_SECRET` en Vercel, solo el cron podrá llamar a la función.
+
+Si el proyecto llegara a pausarse igual, se reactiva desde el panel de Supabase con **Restore project**, sin perder datos.
+
 ## Actualizar el inventario
 
 Cuando Exalmar o Quant envíen un inventario corregido, primero procésalo con el Excel depurado (hoja `Inventario`) y luego ejecuta:
