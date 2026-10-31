@@ -1,25 +1,31 @@
-"""Genera src/data/seed.json y supabase/exalmar_setup.sql desde el inventario depurado.
-Uso: python scripts/generar_datos.py ruta/Exalmar_Callao_Fase1_Inventario_Depurado.xlsx
+"""Genera src/data/seed.json y supabase/exalmar_setup.sql.
+Fuentes:
+  1) Inventario depurado de Quant (Descarga y Recepción, con ficha técnica completa)
+  2) Hoja "DIAGRAMA DE BLOQUES" de Exalmar (etapas 3 a 11: equipo + N° SAP; ficha técnica pendiente)
+Uso: python scripts/generar_datos.py docs/Exalmar_Callao_Fase1_Inventario_Depurado.xlsx [docs/Diagrama_de_bloques_Planta_Callao.xlsx]
 """
-import json, sys, math, datetime
+import json, os, sys, math, datetime
 import pandas as pd
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from diagrama import SISTEMAS_DIAGRAMA, leer as leer_diagrama
 
 xlsx = sys.argv[1]
+ruta_diagrama = sys.argv[2] if len(sys.argv) > 2 else "docs/Diagrama_de_bloques_Planta_Callao.xlsx"
 inv = pd.read_excel(xlsx, sheet_name="Inventario")
 
 ETAPAS = [
   # codigo, nombre, orden, estado, descripcion, entrada, salida
   ("DESCA","Descarga de materia prima",1,"activo","La chata (planta flotante) succiona la anchoveta de las bodegas de la embarcación con agua de mar y la envía a planta por mangueras submarinas.","Pescado en bodega de la embarcación","Mezcla pescado + agua de mar hacia los desaguadores"),
   ("RECEP","Recepción, pesaje y almacenamiento",2,"activo","Se separa el agua de bombeo, se pesa la materia prima por batch en tolvas y se almacena en pozas antes de alimentar a cocinas.","Pescado con agua de bombeo","Materia prima pesada hacia el tolvín de cocinas"),
-  ("COCCI","Cocción",3,"en_desarrollo","Tres cocinadores de fuego indirecto calientan el pescado con vapor a 90–100 °C para coagular la proteína y liberar grasa.","Materia prima","Pescado cocido"),
-  ("PRENS","Prestrainer y prensado",4,"en_desarrollo","El prestrainer drena líquido y las prensas separan la torta (sólido) del licor de prensa (líquido).","Pescado cocido","Torta de prensa + licor de prensa"),
-  ("ACEIT","Separación y obtención de aceite",5,"en_desarrollo","Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola.","Licor de prensa","Aceite crudo, sólidos y agua de cola"),
-  ("EVAPO","Planta evaporadora",6,"en_desarrollo","Concentra el agua de cola en efectos de evaporación para reincorporarla a la torta.","Agua de cola","Concentrado"),
-  ("SECAD","Secado",7,"en_desarrollo","Secadores rotadisk, rotatubo y de aire caliente bajan la humedad de ~65 % a 7–8 %.","Torta + concentrado + sólidos","Harina seca"),
-  ("MOLIE","Enfriado, purificado y molienda",8,"en_desarrollo","Enfriador, purificador y molinos dan la granulometría final y retiran impurezas.","Harina seca caliente","Harina molida"),
-  ("ENSAQ","Antioxidante y ensaque",9,"en_desarrollo","Se agrega antioxidante, se pesa en sacos de 50 kg y se almacena.","Harina molida","Harina ensacada"),
-  ("CALDE","Calderos",10,"en_desarrollo","Seis calderos a gas natural generan el vapor para cocción, secado y evaporación.","Gas natural + agua tratada","Vapor"),
-  ("PAMA","Tratamiento de efluentes (PAMA)",11,"en_desarrollo","Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.","Agua de bombeo","Agua tratada + sólidos y aceite recuperados"),
+  ("COCCI","Cocción",3,"activo","Tres cocinadores de fuego indirecto calientan el pescado con vapor a 90–100 °C para coagular la proteína y liberar grasa.","Materia prima","Pescado cocido"),
+  ("PRENS","Prestrainer y prensado",4,"activo","El prestrainer drena líquido y las prensas separan la torta (sólido) del licor de prensa (líquido).","Pescado cocido","Torta de prensa + licor de prensa"),
+  ("ACEIT","Separación y obtención de aceite",5,"activo","Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola.","Licor de prensa","Aceite crudo, sólidos y agua de cola"),
+  ("EVAPO","Planta evaporadora",6,"activo","Concentra el agua de cola en efectos de evaporación para reincorporarla a la torta.","Agua de cola","Concentrado"),
+  ("SECAD","Secado",7,"activo","Secadores rotadisk, rotatubo y de aire caliente bajan la humedad de ~65 % a 7–8 %.","Torta + concentrado + sólidos","Harina seca"),
+  ("MOLIE","Enfriado, purificado y molienda",8,"activo","Enfriador, purificador y molinos dan la granulometría final y retiran impurezas.","Harina seca caliente","Harina molida"),
+  ("ENSAQ","Antioxidante y ensaque",9,"activo","Se agrega antioxidante, se pesa en sacos de 50 kg y se almacena.","Harina molida","Harina ensacada"),
+  ("CALDE","Calderos",10,"activo","Seis calderos a gas natural generan el vapor para cocción, secado y evaporación.","Gas natural + agua tratada","Vapor"),
+  ("PAMA","Tratamiento de efluentes (PAMA)",11,"activo","Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.","Agua de bombeo","Agua tratada + sólidos y aceite recuperados"),
 ]
 # Explicaciones en lenguaje simple (para operarios y visitantes)
 ETAPA_SIMPLE = {
@@ -107,6 +113,17 @@ for _, r in inv.iterrows():
         if a[k] is not None: a[k] = int(a[k])
     activos.append(a)
 
+# ---- Etapas 3 a 11 desde el diagrama de bloques ----
+for cod, (etp, nom, orden, simple) in SISTEMAS_DIAGRAMA.items():
+    sistemas[cod] = dict(codigo=cod, nombre=nom, etapa=etp, orden=orden, descripcion=None, explicacion=simple)
+for i, e in enumerate(leer_diagrama(ruta_diagrama)):
+    activos.append(dict(inv_id=900000 + i, sap=e["sap"], sap_padre=None, clasificacion="equipo",
+                        familia=e["familia"], descripcion=e["descripcion"], placa=None, marca=None, modelo=None,
+                        serie=None, linea=None, sistema=e["sistema"], dato_tecnico=None, valor=None,
+                        unidad_medida=None, tipo_dato=None, potencia_kw=None,
+                        observacion=f"Tomado del diagrama de bloques (celda {e['celda']})", inventariador=None,
+                        fecha_registro=None, foto_url=None, pendientes=e["pendientes"]))
+
 etapas = [dict(codigo=c,nombre=n,orden=o,estado=e,descripcion=d,explicacion=ETAPA_SIMPLE.get(c),entrada=i,salida=s) for c,n,o,e,d,i,s in ETAPAS]
 json.dump(dict(etapas=etapas, sistemas=sorted(sistemas.values(), key=lambda x:(x["etapa"],x["orden"])), activos=activos),
           open("src/data/seed.json","w",encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -123,9 +140,9 @@ L = ["-- =====================================================================",
      "-- Generado por scripts/generar_datos.py desde el inventario Quant/Exalmar (jul–set 2026).",
      "-- =====================================================================",
      "begin;", "", "-- ---------- 1. ESQUEMA Y SEGURIDAD ----------", esquema.strip(), "",
-     "-- ---------- 2. DATOS INICIALES (Fase 1: Descarga y Recepción) ----------"]
+     "-- ---------- 2. DATOS: etapas 1-2 del inventario Quant + etapas 3-11 del diagrama de bloques ----------"]
 for e in etapas:
-    L.append(f"insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ({q(e['codigo'])},{q(e['nombre'])},{e['orden']},{q(e['estado'])},{q(e['descripcion'])},{q(e['explicacion'])},{q(e['entrada'])},{q(e['salida'])}) on conflict (codigo) do update set explicacion = excluded.explicacion;")
+    L.append(f"insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ({q(e['codigo'])},{q(e['nombre'])},{e['orden']},{q(e['estado'])},{q(e['descripcion'])},{q(e['explicacion'])},{q(e['entrada'])},{q(e['salida'])}) on conflict (codigo) do update set explicacion = excluded.explicacion, estado = excluded.estado;")
 for s in sistemas.values():
     L.append(f"insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select {q(s['codigo'])},{q(s['nombre'])},id,{s['orden']},{q(s['descripcion'])},{q(s['explicacion'])} from etapas where codigo={q(s['etapa'])} on conflict (codigo) do update set explicacion = excluded.explicacion;")
 cols = ["inv_id","sap","sap_padre","clasificacion","familia","descripcion","placa","marca","modelo","serie","linea","dato_tecnico","valor","unidad_medida","tipo_dato","potencia_kw","observacion","inventariador","fecha_registro","foto_url","pendientes"]
@@ -142,7 +159,7 @@ L.append("--    el rol y el área desde la app, en la pantalla 'Equipo'.")
 L.append("-- update perfiles set rol = 'admin', nombre = 'Ing. Caro'")
 L.append("--   where email = 'correo@empresa.com';")
 L.append("")
-L.append("-- Verificación: debe devolver 11 etapas, 14 sistemas y 126 activos.")
+L.append(f"-- Verificación: debe devolver {len(etapas)} etapas, {len(sistemas)} sistemas y {len(activos)} activos.")
 L.append("select (select count(*) from etapas) as etapas, (select count(*) from sistemas) as sistemas, (select count(*) from activos) as activos;")
 open("supabase/exalmar_setup.sql","w",encoding="utf-8").write("\n".join(L)+"\n")
 print(len(etapas), len(sistemas), len(activos))

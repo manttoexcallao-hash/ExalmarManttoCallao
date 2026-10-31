@@ -1,0 +1,352 @@
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import Icono from '../components/Icono'
+import Ilustracion, { IlustracionSuelta } from '../components/Ilustracion'
+import { useCatalogo } from '../lib/contexto'
+import { ICONO_ETAPA, type NombreIcono } from '../lib/util'
+import type { EstadoActivo, Etapa } from '../lib/types'
+
+/*
+ * Flujograma completo de la Planta Callao.
+ * Tres "caminos" de izquierda a derecha + los calderos que dan vapor:
+ *   1. Pescado → harina   2. Líquido → aceite   3. Agua usada → PAMA
+ * Cada etapa es una tarjeta con ilustración y, dentro, sus sistemas en orden con su estado.
+ */
+
+const W = 240 // ancho de tarjeta
+const H = 400 // alto de tarjeta
+const IMG = 100 // alto de la ilustración
+const ANCHO = 2500
+const ALTO = 1720
+const Y1 = 130 // fila del camino 1
+const Y2 = 710 // fila del camino 2
+const Y3 = 1250 // fila del camino 3
+
+const COL = (i: number) => 60 + i * (W + 110) // columnas del camino principal
+
+const POS: Record<string, { x: number; y: number }> = {
+  DESCA: { x: COL(0), y: Y1 },
+  RECEP: { x: COL(1), y: Y1 },
+  COCCI: { x: COL(2), y: Y1 },
+  PRENS: { x: COL(3), y: Y1 },
+  SECAD: { x: COL(4), y: Y1 },
+  MOLIE: { x: COL(5), y: Y1 },
+  ENSAQ: { x: COL(6), y: Y1 },
+  ACEIT: { x: COL(3), y: Y2 },
+  EVAPO: { x: COL(4), y: Y2 },
+  PAMA: { x: COL(1), y: Y3 },
+  CALDE: { x: COL(5), y: Y3 },
+}
+
+type Tipo = 'pescado' | 'liquido' | 'aceite' | 'agua' | 'vapor'
+interface Flecha { d: string; tipo: Tipo; texto?: string; tx?: number; ty?: number; ancla?: 'start' | 'middle' | 'end' }
+
+const cx = (c: string) => POS[c].x + W / 2
+const yFlecha = (c: string) => POS[c].y + 150 // altura del título: ahí se conectan las flechas horizontales
+const der = (c: string) => POS[c].x + W
+const izq = (c: string) => POS[c].x
+const arr = (c: string) => POS[c].y
+const aba = (c: string) => POS[c].y + H
+
+const paso = (a: string, b: string, texto: string): Flecha => ({
+  d: `M${der(a)},${yFlecha(a)} H${izq(b)}`, tipo: 'pescado', texto, tx: (der(a) + izq(b)) / 2, ty: yFlecha(a) - 14, ancla: 'middle',
+})
+
+const FLECHAS: Flecha[] = [
+  // 1. pescado → harina
+  paso('DESCA', 'RECEP', 'pescado'),
+  paso('RECEP', 'COCCI', 'pesado'),
+  paso('COCCI', 'PRENS', 'cocido'),
+  paso('PRENS', 'SECAD', 'torta'),
+  paso('SECAD', 'MOLIE', 'seca'),
+  paso('MOLIE', 'ENSAQ', 'molida'),
+  { d: `M${cx('ENSAQ')},${aba('ENSAQ')} V600`, tipo: 'pescado' },
+  // 2. líquido → aceite
+  { d: `M${cx('PRENS')},${aba('PRENS')} V${arr('ACEIT')}`, tipo: 'liquido', texto: 'licor (líquido)', tx: cx('PRENS') + 10, ty: 660 },
+  { d: `M${der('ACEIT')},${yFlecha('ACEIT') + 30} H${izq('EVAPO')}`, tipo: 'liquido', texto: 'agua de cola', tx: (der('ACEIT') + izq('EVAPO')) / 2, ty: yFlecha('ACEIT') + 58, ancla: 'middle' },
+  { d: `M${cx('EVAPO') + 40},${arr('EVAPO')} V${aba('SECAD')}`, tipo: 'liquido', texto: 'concentrado', tx: cx('EVAPO') + 50, ty: 660 },
+  { d: `M${der('ACEIT') - 40},${arr('ACEIT')} V600 H${izq('SECAD') + 40} V${aba('SECAD')}`, tipo: 'liquido', texto: 'sólidos', tx: (der('ACEIT') + izq('SECAD')) / 2, ty: 590, ancla: 'middle' },
+  { d: `M${cx('ACEIT')},${aba('ACEIT')} V1145 H${COL(5) - 20} V998 H${COL(5)}`, tipo: 'aceite', texto: 'aceite de pescado', tx: COL(4) + W / 2, ty: 1136, ancla: 'middle' },
+  // 3. agua usada → PAMA
+  { d: `M${izq('DESCA') + 50},${aba('DESCA')} V${yFlecha('PAMA')} H${izq('PAMA')}`, tipo: 'agua', texto: 'agua de bombeo', tx: izq('DESCA') + 60, ty: 900 },
+  { d: `M${cx('RECEP')},${aba('RECEP')} V${arr('PAMA')}`, tipo: 'agua', texto: 'agua con sangre y grasa', tx: cx('RECEP') + 10, ty: 900 },
+  { d: `M${cx('PAMA')},${aba('PAMA')} V1675 H40`, tipo: 'agua', texto: 'agua limpia de vuelta al mar', tx: 60, ty: 1665 },
+  { d: `M${der('PAMA')},${yFlecha('PAMA')} H${cx('ACEIT') - 40} V${aba('ACEIT')}`, tipo: 'aceite', texto: 'grasa y sólidos recuperados', tx: (der('PAMA') + cx('ACEIT')) / 2, ty: yFlecha('PAMA') - 14, ancla: 'middle' },
+  // vapor
+  { d: `M${cx('CALDE') - 40},${arr('CALDE')} V1165 H${cx('EVAPO') + 70} V${aba('EVAPO')}`, tipo: 'vapor' },
+  { d: `M${der('CALDE')},${yFlecha('CALDE')} H${ANCHO - 40} V45 H${cx('COCCI')} V${arr('COCCI')}`, tipo: 'vapor', texto: 'vapor', tx: ANCHO - 52, ty: 900, ancla: 'end' },
+  { d: `M${cx('SECAD')},45 V${arr('SECAD')}`, tipo: 'vapor' },
+]
+
+const PRODUCTOS: { x: number; y: number; w: number; texto: string; sub: string; icono: NombreIcono; tipo: Tipo }[] = [
+  { x: COL(6) - 10, y: 600, w: W + 20, texto: 'Sacos de harina', sub: 'listos para vender', icono: 'saco', tipo: 'pescado' },
+  { x: COL(5), y: 960, w: W, texto: 'Aceite de pescado', sub: 'listo para vender', icono: 'gota', tipo: 'aceite' },
+]
+
+const TRAZO: Record<Tipo, { color: string; ancho: number; guion?: string; nombre: string }> = {
+  pescado: { color: '#1d5280', ancho: 6, nombre: 'Pescado → harina' },
+  liquido: { color: '#c98a12', ancho: 5, nombre: 'Líquido (licor, agua de cola, concentrado)' },
+  aceite: { color: '#8a5a00', ancho: 5, nombre: 'Aceite y grasa recuperada' },
+  agua: { color: '#2f9fd8', ancho: 5, nombre: 'Agua usada' },
+  vapor: { color: '#d0453a', ancho: 4, guion: '10 8', nombre: 'Vapor de los calderos' },
+}
+
+const CARRILES = [
+  { y: 70, h: 490, titulo: '1  Camino del pescado: se vuelve harina', clase: 'c1' },
+  { y: 580, h: 590, titulo: '2  Camino del líquido: se saca el aceite', clase: 'c2' },
+  { y: 1190, h: 510, titulo: '3  Camino del agua: se limpia antes de volver al mar', clase: 'c3' },
+]
+
+const ORDEN_TOUR = ['DESCA', 'RECEP', 'COCCI', 'PRENS', 'ACEIT', 'EVAPO', 'SECAD', 'MOLIE', 'ENSAQ', 'CALDE', 'PAMA']
+const COLOR_ESTADO: Record<EstadoActivo, string> = { operativo: '#23955f', observado: '#d4870f', fuera_de_servicio: '#c63a2c' }
+
+export default function Flujograma() {
+  const { etapas, activos, sistemasDe, puedeVerEtapa } = useCatalogo()
+  const navigate = useNavigate()
+  const [paso, setPaso] = useState<number | null>(null)
+  const [ajustar, setAjustar] = useState(true)
+
+  const porCodigo = useMemo(() => new Map(etapas.map((e) => [e.codigo, e])), [etapas])
+
+  /** Por cada sistema: cuántas máquinas tiene y el peor estado entre ellas. */
+  const resumenSistema = useMemo(() => {
+    const m = new Map<number, { n: number; peor: EstadoActivo; bien: number; revisar: number; parada: number }>()
+    const rango: Record<EstadoActivo, number> = { operativo: 0, observado: 1, fuera_de_servicio: 2 }
+    activos.filter((a) => a.clasificacion === 'equipo').forEach((a) => {
+      const r = m.get(a.sistema_id) ?? { n: 0, peor: 'operativo' as EstadoActivo, bien: 0, revisar: 0, parada: 0 }
+      r.n++
+      if (rango[a.estado] > rango[r.peor]) r.peor = a.estado
+      if (a.estado === 'operativo') r.bien++
+      else if (a.estado === 'observado') r.revisar++
+      else r.parada++
+      m.set(a.sistema_id, r)
+    })
+    return m
+  }, [activos])
+
+  const codigoActivo = paso != null ? ORDEN_TOUR[paso] : null
+  const etapaActiva = codigoActivo ? porCodigo.get(codigoActivo) : undefined
+
+  function abrir(e: Etapa, parte?: string) {
+    if (puedeVerEtapa(e)) navigate(`/area/${e.codigo}${parte ? `?parte=${parte}` : ''}`)
+  }
+
+  return (
+    <>
+      <div className="titulo-accion">
+        <div>
+          <h1>Flujograma de toda la planta</h1>
+          <p className="muted">Cómo la anchoveta se convierte en harina y aceite, con cada grupo de máquinas. Sigue las flechas de izquierda a derecha.</p>
+        </div>
+        <div className="botones-diagrama">
+          <button type="button" className="btn ghost" onClick={() => setAjustar(!ajustar)}>
+            <Icono nombre="lupa" tam={18} /> {ajustar ? 'Ver más grande' : 'Ajustar a la pantalla'}
+          </button>
+          {paso == null ? (
+            <button type="button" className="btn grande" onClick={() => setPaso(0)}>
+              <Icono nombre="flecha" tam={20} /> Recorrer paso a paso
+            </button>
+          ) : (
+            <button type="button" className="btn grande ghost" onClick={() => setPaso(null)}>Ver todo el flujo</button>
+          )}
+        </div>
+      </div>
+
+      <ul className="leyenda-flujo">
+        {(Object.keys(TRAZO) as Tipo[]).map((t) => (
+          <li key={t}>
+            <svg width="38" height="10" aria-hidden="true">
+              <line x1="0" y1="5" x2="38" y2="5" stroke={TRAZO[t].color} strokeWidth={TRAZO[t].ancho - 1} strokeDasharray={TRAZO[t].guion} />
+            </svg>
+            {TRAZO[t].nombre}
+          </li>
+        ))}
+        <li className="leyenda-estado"><i className="v" /><i className="a" /><i className="r" /> Puntos y barra = estado de las máquinas</li>
+      </ul>
+
+      {etapaActiva && paso != null && (
+        <TarjetaTour
+          etapa={etapaActiva}
+          paso={paso}
+          total={ORDEN_TOUR.length}
+          puedeAbrir={puedeVerEtapa(etapaActiva)}
+          onAbrir={() => abrir(etapaActiva)}
+          onPaso={(n) => setPaso(n)}
+          onTerminar={() => setPaso(null)}
+        />
+      )}
+
+      <div className={`flujo-lienzo ${ajustar ? 'ajustado' : 'grande'}`}>
+        <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className={`flujo-svg ${paso != null ? 'guiado' : ''}`} role="img" aria-label="Flujograma completo de la planta de harina y aceite de pescado">
+          <defs>
+            {(Object.keys(TRAZO) as Tipo[]).map((t) => (
+              <marker key={t} id={`punta-${t}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+                <path d="M0,0 L10,5 L0,10 z" fill={TRAZO[t].color} />
+              </marker>
+            ))}
+            <clipPath id="recorte-img"><rect width={W} height={IMG + 16} rx="18" /></clipPath>
+          </defs>
+
+          {CARRILES.map((c) => (
+            <rect key={c.clase} x="10" y={c.y} width={ANCHO - 20} height={c.h} rx="22" className={`carril ${c.clase}`} />
+          ))}
+
+          {FLECHAS.map((f, i) => (
+            <g key={i} className="flecha">
+              <path d={f.d} fill="none" stroke={TRAZO[f.tipo].color} strokeWidth={TRAZO[f.tipo].ancho} strokeDasharray={TRAZO[f.tipo].guion} strokeLinejoin="round" markerEnd={`url(#punta-${f.tipo})`} />
+              {f.texto && <text x={f.tx} y={f.ty} textAnchor={f.ancla ?? 'start'} className={`flecha-texto t-${f.tipo}`}>{f.texto}</text>}
+            </g>
+          ))}
+
+          {CARRILES.map((c) => (
+            <g key={c.clase} className="carril-etiqueta">
+              <rect x="26" y={c.y + 12} width={c.titulo.length * 12.4 + 34} height="40" rx="20" className={`pill ${c.clase}`} />
+              <text x="44" y={c.y + 39} className="carril-titulo">{c.titulo}</text>
+            </g>
+          ))}
+          <text x={cx('CALDE')} y={aba('CALDE') + 34} textAnchor="middle" className="flecha-texto t-vapor">Los calderos dan vapor (líneas rojas)</text>
+
+          {PRODUCTOS.map((p) => (
+            <g key={p.texto} className="producto">
+              <rect x={p.x} y={p.y} width={p.w} height="76" rx="38" className={`prod-${p.tipo}`} />
+              <svg x={p.x + 20} y={p.y + 20} width="36" height="36" viewBox="0 0 24 24"><Icono nombre={p.icono} tam={24} /></svg>
+              <text x={p.x + 68} y={p.y + 36} className="prod-texto">{p.texto}</text>
+              <text x={p.x + 68} y={p.y + 58} className="prod-sub">{p.sub}</text>
+            </g>
+          ))}
+
+          {Object.entries(POS).map(([cod, { x, y }]) => {
+            const e = porCodigo.get(cod)
+            if (!e) return null
+            const sis = sistemasDe(e.id)
+            const tot = sis.reduce(
+              (t, s) => {
+                const r = resumenSistema.get(s.id)
+                return r ? { n: t.n + r.n, bien: t.bien + r.bien, revisar: t.revisar + r.revisar, parada: t.parada + r.parada } : t
+              },
+              { n: 0, bien: 0, revisar: 0, parada: 0 },
+            )
+            const anchoBarra = W - 32
+            const seg = (n: number) => (tot.n ? (n / tot.n) * anchoBarra : 0)
+            const permitido = puedeVerEtapa(e)
+            const filas = sis.slice(0, 8)
+            return (
+              <g
+                key={cod}
+                className={`nodo-etapa ${codigoActivo === cod ? 'activo' : ''} ${permitido ? '' : 'bloqueado'}`}
+                transform={`translate(${x},${y})`}
+              >
+                <title>{e.explicacion ?? e.nombre}</title>
+                <rect width={W} height={H} rx="18" className="caja" />
+                <g clipPath="url(#recorte-img)" className="nodo-img" onClick={() => abrir(e)}>
+                  <rect width={W} height={IMG + 16} className={`img-fondo f-${cod}`} />
+                  <g transform="translate(5,10)"><Ilustracion codigo={cod} /></g>
+                </g>
+                <circle cx="26" cy="26" r="17" className="num-fondo" />
+                <text x="26" y="32" className="num">{e.orden}</text>
+                <g
+                  className="nodo-titulo"
+                  onClick={() => abrir(e)}
+                  onKeyDown={(ev) => (ev.key === 'Enter' || ev.key === ' ') && abrir(e)}
+                  tabIndex={permitido ? 0 : -1}
+                  role="link"
+                  aria-label={`Paso ${e.orden}: ${e.nombre}. ${tot.n} máquinas`}
+                >
+                  <svg x="14" y={IMG + 26} width="26" height="26" viewBox="0 0 24 24" className="ico"><Icono nombre={ICONO_ETAPA[cod] ?? 'pieza'} tam={24} /></svg>
+                  {partir(e.nombre).map((l, i) => (
+                    <text key={i} x="46" y={IMG + 46 + i * 22} className="nombre">{l}</text>
+                  ))}
+                </g>
+                <line x1="14" x2={W - 14} y1={IMG + 84} y2={IMG + 84} className="separador" />
+                {filas.map((s, i) => {
+                  const r = resumenSistema.get(s.id)
+                  return (
+                    <g
+                      key={s.id}
+                      className="fila-sistema"
+                      transform={`translate(14, ${IMG + 104 + i * 21})`}
+                      onClick={() => abrir(e, s.codigo)}
+                    >
+                      <title>{s.explicacion ?? s.nombre}</title>
+                      <rect x="-4" y="-14" width={W - 20} height="20" rx="5" className="fila-fondo" />
+                      <circle cx="5" cy="-4" r="5" fill={r ? COLOR_ESTADO[r.peor] : '#c9d3dc'} />
+                      <text x="16" y="1" className="sis-nombre">{recortar(s.nombre, 21)}</text>
+                      <text x={W - 24} y="1" textAnchor="end" className="sis-num">{r ? `×${r.n}` : '—'}</text>
+                    </g>
+                  )
+                })}
+                <g transform={`translate(16, ${H - 34})`}>
+                  <rect width={anchoBarra} height="9" rx="4.5" className="barra-fondo" />
+                  <rect width={seg(tot.bien)} height="9" rx="4.5" className="b-verde" />
+                  <rect x={seg(tot.bien)} width={seg(tot.revisar)} height="9" className="b-ambar" />
+                  <rect x={seg(tot.bien) + seg(tot.revisar)} width={seg(tot.parada)} height="9" className="b-rojo" />
+                </g>
+                <text x={W / 2} y={H - 10} className="cuenta">
+                  {tot.n} máquinas{tot.parada ? ` · ${tot.parada} paradas` : tot.revisar ? ` · ${tot.revisar} por revisar` : ' · todas bien'}
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+    </>
+  )
+}
+
+function TarjetaTour({
+  etapa, paso, total, puedeAbrir, onAbrir, onPaso, onTerminar,
+}: {
+  etapa: Etapa; paso: number; total: number; puedeAbrir: boolean
+  onAbrir: () => void; onPaso: (n: number) => void; onTerminar: () => void
+}) {
+  return (
+    <section className="panel tour" aria-live="polite">
+      <div className="tour-cuerpo">
+        <div className="tour-img"><IlustracionSuelta codigo={etapa.codigo} ancho={260} /></div>
+        <div>
+          <span className="familia">Paso {paso + 1} de {total}</span>
+          <h2>{etapa.nombre}</h2>
+          <p className="grande-txt">{etapa.explicacion}</p>
+          <div className="entra-sale">
+            <span><em>Entra</em>{etapa.entrada}</span>
+            <Icono nombre="flecha" tam={22} />
+            <span><em>Sale</em>{etapa.salida}</span>
+          </div>
+        </div>
+      </div>
+      <div className="modal-acciones">
+        <button type="button" className="btn ghost" disabled={paso === 0} onClick={() => onPaso(paso - 1)}>Anterior</button>
+        {puedeAbrir && <button type="button" className="btn ghost" onClick={onAbrir}>Ver sus máquinas</button>}
+        {paso < total - 1 ? (
+          <button type="button" className="btn grande" onClick={() => onPaso(paso + 1)}>Siguiente</button>
+        ) : (
+          <button type="button" className="btn grande" onClick={onTerminar}>Terminar</button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function recortar(t: string, n: number) {
+  return t.length > n ? `${t.slice(0, n - 1)}…` : t
+}
+
+/** Nombre corto de la etapa en hasta 2 líneas. */
+function partir(nombre: string): string[] {
+  const corto: Record<string, string> = {
+    'Descarga de materia prima': 'Descarga',
+    'Recepción, pesaje y almacenamiento': 'Recepción y pesaje',
+    'Prestrainer y prensado': 'Prensado',
+    'Separación y obtención de aceite': 'Separación de aceite',
+    'Planta evaporadora': 'Evaporadora',
+    'Enfriado, purificado y molienda': 'Enfriado y molienda',
+    'Antioxidante y ensaque': 'Ensaque',
+    'Tratamiento de efluentes (PAMA)': 'Limpieza de agua (PAMA)',
+  }
+  const n = corto[nombre] ?? nombre
+  if (n.length <= 14) return [n]
+  const palabras = n.split(' ')
+  let a = ''
+  while (palabras.length && (a + ' ' + palabras[0]).trim().length <= 14) a = (a + ' ' + palabras.shift()).trim()
+  return [a, palabras.join(' ')]
+}

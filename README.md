@@ -1,6 +1,10 @@
 # Exalmar · Gestión de activos de mantenimiento (Planta Callao)
 
 Prototipo web del proyecto **Universidad Autónoma del Perú × Exalmar**.
+
+**Datos cargados:** las **11 etapas** de la Planta Callao (315 activos).
+- Descarga y Recepción: 126 activos con ficha técnica completa, tomados del inventario de Quant.
+- Etapas 3 a 11 (cocción, prensado, aceite, evaporadora, secado, molienda, ensaque, calderos y PAMA): 189 equipos con su N° SAP, tomados de la hoja "DIAGRAMA DE BLOQUES" de Exalmar. La ficha técnica de estos equipos está marcada como **pendiente**, para completarla con el inventario de esas áreas.
 **Fase 1:** digitalización de las etapas de **Descarga** y **Recepción, pesaje y almacenamiento**.
 
 Stack: **Vite + React + TypeScript** (frontend en Vercel) y **Supabase** (Postgres + Auth).
@@ -17,7 +21,8 @@ Stack: **Vite + React + TypeScript** (frontend en Vercel) y **Supabase** (Postgr
 
 | Pantalla | Para qué sirve |
 |---|---|
-| **Inicio** (jefe) | Resumen de la planta y “El viaje de la anchoveta”: las 11 etapas con una explicación sencilla. |
+| **Inicio** (jefe) | **Tablero de estado**: % de máquinas que funcionan bien, estado por etapa, horas de parada, máquinas con más reportes. Debajo, el **diagrama de flujo** de las 11 etapas; con **“Explosionar”** cada máquina aparece como un cuadrito de color (verde/amarillo/rojo) que abre su ficha. |
+| **Flujograma** | El flujo completo de la planta en 3 caminos (pescado → harina, líquido → aceite, agua → PAMA) más el vapor de los calderos. Cada etapa tiene una ilustración, sus grupos de máquinas con su estado y un modo **“Recorrer paso a paso”**. |
 | **Área** | Paso 1: elegir una parte del área. Paso 2: tocar una máquina. |
 | **Máquina** | Semáforo (funciona bien / en observación / malograda), botón **Reportar un problema** (3 pasos), sus partes, historial y datos técnicos. |
 | **Problemas** | Lista de reportes, lo más nuevo primero. |
@@ -40,7 +45,7 @@ npm run dev          # http://localhost:5173
 Toda la base de datos (tablas, roles, seguridad RLS y los 126 activos) está en **`supabase/exalmar_setup.sql`**.
 
 1. Crea el proyecto en https://supabase.com con la cuenta de la empresa.
-2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**. Al final debe mostrar `11 etapas · 14 sistemas · 126 activos`. Se puede ejecutar de nuevo sin duplicar nada.
+2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**. Al final debe mostrar `11 etapas · 44 sistemas · 315 activos`. Se puede ejecutar de nuevo sin duplicar nada.
 3. **Primer jefe:** en **Authentication › Users › Add user**, crea su usuario (marca *Auto Confirm User*). Luego ejecuta en el SQL Editor la sección 3 que está al final del archivo, cambiando el correo:
    ```sql
    update perfiles set rol = 'admin', nombre = 'Ing. Caro' where email = 'correo@empresa.com';
@@ -83,7 +88,7 @@ Cuando Exalmar o Quant envíen un inventario corregido, primero procésalo con e
 python scripts/generar_datos.py ruta/Exalmar_Callao_Fase1_Inventario_Depurado.xlsx
 ```
 
-El script regenera `src/data/seed.json` y `supabase/exalmar_setup.sql`. El esquema base está en `scripts/plantillas/esquema.sql`; si cambias tablas, edítalo ahí y vuelve a correr el script.
+El script lee también `docs/Diagrama_de_bloques_Planta_Callao.xlsx` (la clasificación de cada bloque por etapa y sistema está en `scripts/diagrama.py`) y regenera `src/data/seed.json` y `supabase/exalmar_setup.sql`. El esquema base está en `scripts/plantillas/esquema.sql`; si cambias tablas, edítalo ahí y vuelve a correr el script.
 
 ## Modelo de datos
 

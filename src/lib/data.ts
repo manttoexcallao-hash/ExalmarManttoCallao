@@ -29,7 +29,8 @@ function catalogoDemo(): Catalogo {
     const { sistema, ...resto } = a as typeof a & { sistema: string }
     return { id: i + 1, ...resto, sistema_id: idSistema.get(sistema)!, estado: 'operativo' } as Activo
   })
-  return { etapas, sistemas, activos }
+  const cambios = leer<Record<number, Partial<Activo>>>('exalmar-demo-activos', {})
+  return { etapas, sistemas, activos: activos.map((a) => (cambios[a.id] ? { ...a, ...cambios[a.id] } : a)) }
 }
 
 export const PERFILES_DEMO: Perfil[] = [
@@ -121,7 +122,11 @@ export async function registrarFalla(f: NuevaFalla): Promise<Falla> {
 }
 
 export async function actualizarActivo(id: number, cambios: Partial<Activo>): Promise<void> {
-  if (!supabase) return // en demo el cambio vive en memoria (ver store)
+  if (!supabase) {
+    const todos = leer<Record<number, Partial<Activo>>>('exalmar-demo-activos', {})
+    guardar('exalmar-demo-activos', { ...todos, [id]: { ...todos[id], ...cambios } })
+    return
+  }
   const { error } = await supabase.from('activos').update(cambios).eq('id', id)
   if (error) throw new Error(error.message)
 }

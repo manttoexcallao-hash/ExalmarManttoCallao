@@ -14,6 +14,7 @@ import Reportes from './pages/Reportes'
 import Pendientes from './pages/Pendientes'
 import Buscar from './pages/Buscar'
 import Equipo from './pages/Equipo'
+import Flujograma from './pages/Flujograma'
 
 export default function App() {
   const { iniciando, perfil, cargando, error, esJefe, miEtapa, salir } = useCatalogo()
@@ -35,6 +36,7 @@ export default function App() {
         </Link>
         <nav aria-label="Menú principal">
           <NavLink to="/" end><Icono nombre="casa" tam={18} />{esJefe ? 'Inicio' : 'Mi área'}</NavLink>
+          <NavLink to="/flujograma"><Icono nombre="flecha" tam={18} />Flujograma</NavLink>
           <NavLink to="/reportes"><Icono nombre="alerta" tam={18} />Problemas</NavLink>
           <NavLink to="/pendientes"><Icono nombre="lista" tam={18} />Por completar</NavLink>
           <NavLink to="/buscar"><Icono nombre="lupa" tam={18} />Buscar</NavLink>
@@ -65,6 +67,7 @@ export default function App() {
             <Route path="/" element={<Inicio />} />
             <Route path="/area/:codigo" element={<Area />} />
             <Route path="/maquina/:id" element={<Maquina />} />
+            <Route path="/flujograma" element={<Flujograma />} />
             <Route path="/reportes" element={<Reportes />} />
             <Route path="/pendientes" element={<Pendientes />} />
             <Route path="/buscar" element={<Buscar />} />
@@ -73,7 +76,7 @@ export default function App() {
           </Routes>
         )}
       </main>
-      <footer>Universidad Autónoma del Perú × Exalmar · Fase 1: Descarga y Recepción</footer>
+      <footer>Universidad Autónoma del Perú × Exalmar · Planta Callao: 11 etapas (fichas completas en Descarga y Recepción)</footer>
       {ayuda && <Ayuda onCerrar={() => setAyuda(false)} />}
     </div>
   )
