@@ -118,9 +118,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .tile.verde { border-color: #b9e3cb; background: var(--verde-claro); color: var(--verde); }
 .tile.amarillo { border-color: #f1d9a8; background: var(--ambar-claro); color: #9a5d0c; }
 
-.viaje { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.4rem 1.1rem; }
+.viaje { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 1.4rem 1.2rem; }
 .viaje li { position: relative; }
-.viaje li > a, .viaje li > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .35rem; height: 100%; padding: 1rem .9rem 1.1rem; border-radius: var(--radio); background: var(--papel); border: 2px solid var(--borde); color: inherit; }
+.viaje li > a, .viaje li > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .35rem; height: 100%; padding: 1.1rem 1.1rem 1.2rem; border-radius: var(--radio); background: var(--papel); border: 2px solid var(--borde); color: inherit; }
 .viaje li.abierta > a { border-color: var(--teal); box-shadow: 0 4px 14px rgba(31,154,161,.15); }
 .viaje li.abierta > a:hover { text-decoration: none; transform: translateY(-3px); box-shadow: 0 8px 22px rgba(31,154,161,.22); }
 .viaje li.cerrada > div { opacity: .6; }
@@ -128,7 +128,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .cerrada .viaje-icono { background: #e9edf1; color: var(--muted); }
 .viaje-num { font-size: .78rem; font-weight: 800; color: var(--teal); text-transform: uppercase; letter-spacing: .05em; }
 .viaje b { color: var(--navy); line-height: 1.2; }
-.viaje-txt { font-size: .86rem; color: var(--muted); flex: 1; }
+.viaje-txt { font-size: .86rem; line-height: 1.45; color: var(--muted); flex: 1; margin-bottom: .5rem; }
 
 /* ---------- Tablero de estado (inicio del jefe) ---------- */
 .tablero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem; margin: 1.1rem 0 .5rem; }
@@ -161,9 +161,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .top-lista small { color: var(--muted); }
 .top-lista b { color: var(--rojo); }
 .tablero-top .nota { margin: -.4rem 0 .6rem; }
-.diagrama-titulo { margin-top: 1.6rem; align-items: center; }
+.diagrama-titulo { margin: 2rem 0 1.4rem; align-items: flex-end; row-gap: .9rem; }
 .diagrama-titulo .seccion { margin: 0 0 .2rem; }
-.diagrama-titulo p { margin: 0 0 .8rem; }
+.diagrama-titulo p { margin: 0; }
 .viaje li > a .barra-estado { margin-top: .2rem; }
 .viaje-pie { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: center; align-items: center; font-size: .82rem; color: var(--muted); font-weight: 700; }
 
