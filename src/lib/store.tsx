@@ -114,8 +114,13 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
     const esJefe = perfil?.rol === 'admin'
     const sistema = (id: number) => cat.sistemas.find((s) => s.id === id)
     const etapa = (id: number) => cat.etapas.find((e) => e.id === id)
+    // Fase 1: solo las etapas habilitadas cuentan en el resto de la app; el flujograma muestra toda la planta
+    const habilitadas = new Set(cat.etapas.filter((e) => e.estado === 'activo').map((e) => e.id))
+    const sisHabilitados = new Set(cat.sistemas.filter((s) => habilitadas.has(s.etapa_id)).map((s) => s.id))
     return {
       ...cat,
+      activos: cat.activos.filter((a) => sisHabilitados.has(a.sistema_id)),
+      activosPlanta: cat.activos,
       iniciando,
       cargando,
       error,

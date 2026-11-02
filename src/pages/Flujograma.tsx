@@ -101,7 +101,7 @@ const ORDEN_TOUR = ['DESCA', 'RECEP', 'COCCI', 'PRENS', 'ACEIT', 'EVAPO', 'SECAD
 const COLOR_ESTADO: Record<EstadoActivo, string> = { operativo: '#23955f', observado: '#d4870f', fuera_de_servicio: '#c63a2c' }
 
 export default function Flujograma() {
-  const { etapas, activos, sistemasDe, puedeVerEtapa } = useCatalogo()
+  const { etapas, activosPlanta: activos, sistemasDe, puedeVerEtapa } = useCatalogo()
   const navigate = useNavigate()
   const [paso, setPaso] = useState<number | null>(null)
   const [ajustar, setAjustar] = useState(true)
@@ -242,6 +242,12 @@ export default function Flujograma() {
                   <rect width={W} height={IMG + 16} className={`img-fondo f-${cod}`} />
                   <g transform="translate(5,10)"><Ilustracion codigo={cod} /></g>
                 </g>
+                {e.estado !== 'activo' && (
+                  <g transform={`translate(${W - 128}, 12)`} className="sello-dev">
+                    <rect width="116" height="26" rx="13" />
+                    <text x="58" y="18">En desarrollo</text>
+                  </g>
+                )}
                 <circle cx="26" cy="26" r="17" className="num-fondo" />
                 <text x="26" y="32" className="num">{e.orden}</text>
                 <g
@@ -316,7 +322,11 @@ function TarjetaTour({
       </div>
       <div className="modal-acciones">
         <button type="button" className="btn ghost" disabled={paso === 0} onClick={() => onPaso(paso - 1)}>Anterior</button>
-        {puedeAbrir && <button type="button" className="btn ghost" onClick={onAbrir}>Ver sus máquinas</button>}
+        {puedeAbrir ? (
+          <button type="button" className="btn ghost" onClick={onAbrir}>Ver sus máquinas</button>
+        ) : etapa.estado !== 'activo' ? (
+          <span className="badge dev">Esta etapa está en desarrollo</span>
+        ) : null}
         {paso < total - 1 ? (
           <button type="button" className="btn grande" onClick={() => onPaso(paso + 1)}>Siguiente</button>
         ) : (

@@ -123,7 +123,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .viaje li > a, .viaje li > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .35rem; height: 100%; padding: 1.1rem 1.1rem 1.2rem; border-radius: var(--radio); background: var(--papel); border: 2px solid var(--borde); color: inherit; }
 .viaje li.abierta > a { border-color: var(--teal); box-shadow: 0 4px 14px rgba(31,154,161,.15); }
 .viaje li.abierta > a:hover { text-decoration: none; transform: translateY(-3px); box-shadow: 0 8px 22px rgba(31,154,161,.22); }
-.viaje li.cerrada > div { opacity: .6; }
+.viaje li.cerrada > div { opacity: .62; border-style: dashed; cursor: not-allowed; }
+.viaje li.cerrada .viaje-txt { margin-bottom: .5rem; }
+.badge.gris { background: #e9edf1; color: var(--muted); display: inline-flex; align-items: center; gap: .3rem; }
+.barras-etapa li.cerrada > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .6rem; padding: .35rem .4rem; color: var(--muted); opacity: .75; }
+.be-desarrollo { font-size: .75rem; font-weight: 700; background: #e9edf1; border-radius: 999px; padding: .1rem .55rem; white-space: nowrap; }
 .viaje-icono { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--teal-claro); color: #137a80; }
 .cerrada .viaje-icono { background: #e9edf1; color: var(--muted); }
 .viaje-num { font-size: .78rem; font-weight: 800; color: var(--teal); text-transform: uppercase; letter-spacing: .05em; }
@@ -461,3 +465,9 @@ td { padding: .6rem; border-bottom: 1px solid #eef1f4; vertical-align: top; }
   .linea-escribir { border-bottom: 1px solid #999; min-width: 160px; }
   a { color: #000; }
 }
+
+/* Flujograma: etapas todavía en desarrollo */
+.nodo-etapa.bloqueado .nodo-img, .nodo-etapa.bloqueado .nodo-titulo, .nodo-etapa.bloqueado .fila-sistema { cursor: default; }
+.nodo-etapa.bloqueado .caja { stroke-dasharray: 8 6; }
+.sello-dev rect { fill: #fff; stroke: #b9c4ce; stroke-width: 1.5; }
+.sello-dev text { fill: #5b6b78; font-size: 14px; font-weight: 800; text-anchor: middle; }

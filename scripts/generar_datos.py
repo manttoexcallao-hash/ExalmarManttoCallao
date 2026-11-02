@@ -17,15 +17,15 @@ ETAPAS = [
   # codigo, nombre, orden, estado, descripcion, entrada, salida
   ("DESCA","Descarga de materia prima",1,"activo","La chata (planta flotante) succiona la anchoveta de las bodegas de la embarcación con agua de mar y la envía a planta por mangueras submarinas.","Pescado en bodega de la embarcación","Mezcla pescado + agua de mar hacia los desaguadores"),
   ("RECEP","Recepción, pesaje y almacenamiento",2,"activo","Se separa el agua de bombeo, se pesa la materia prima por batch en tolvas y se almacena en pozas antes de alimentar a cocinas.","Pescado con agua de bombeo","Materia prima pesada hacia el tolvín de cocinas"),
-  ("COCCI","Cocción",3,"activo","Tres cocinadores de fuego indirecto calientan el pescado con vapor a 90–100 °C para coagular la proteína y liberar grasa.","Materia prima","Pescado cocido"),
-  ("PRENS","Prestrainer y prensado",4,"activo","El prestrainer drena líquido y las prensas separan la torta (sólido) del licor de prensa (líquido).","Pescado cocido","Torta de prensa + licor de prensa"),
-  ("ACEIT","Separación y obtención de aceite",5,"activo","Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola.","Licor de prensa","Aceite crudo, sólidos y agua de cola"),
-  ("EVAPO","Planta evaporadora",6,"activo","Concentra el agua de cola en efectos de evaporación para reincorporarla a la torta.","Agua de cola","Concentrado"),
-  ("SECAD","Secado",7,"activo","Secadores rotadisk, rotatubo y de aire caliente bajan la humedad de ~65 % a 7–8 %.","Torta + concentrado + sólidos","Harina seca"),
-  ("MOLIE","Enfriado, purificado y molienda",8,"activo","Enfriador, purificador y molinos dan la granulometría final y retiran impurezas.","Harina seca caliente","Harina molida"),
-  ("ENSAQ","Antioxidante y ensaque",9,"activo","Se agrega antioxidante, se pesa en sacos de 50 kg y se almacena.","Harina molida","Harina ensacada"),
-  ("CALDE","Calderos",10,"activo","Seis calderos a gas natural generan el vapor para cocción, secado y evaporación.","Gas natural + agua tratada","Vapor"),
-  ("PAMA","Tratamiento de efluentes (PAMA)",11,"activo","Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.","Agua de bombeo","Agua tratada + sólidos y aceite recuperados"),
+  ("COCCI","Cocción",3,"en_desarrollo","Tres cocinadores de fuego indirecto calientan el pescado con vapor a 90–100 °C para coagular la proteína y liberar grasa.","Materia prima","Pescado cocido"),
+  ("PRENS","Prestrainer y prensado",4,"en_desarrollo","El prestrainer drena líquido y las prensas separan la torta (sólido) del licor de prensa (líquido).","Pescado cocido","Torta de prensa + licor de prensa"),
+  ("ACEIT","Separación y obtención de aceite",5,"en_desarrollo","Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola.","Licor de prensa","Aceite crudo, sólidos y agua de cola"),
+  ("EVAPO","Planta evaporadora",6,"en_desarrollo","Concentra el agua de cola en efectos de evaporación para reincorporarla a la torta.","Agua de cola","Concentrado"),
+  ("SECAD","Secado",7,"en_desarrollo","Secadores rotadisk, rotatubo y de aire caliente bajan la humedad de ~65 % a 7–8 %.","Torta + concentrado + sólidos","Harina seca"),
+  ("MOLIE","Enfriado, purificado y molienda",8,"en_desarrollo","Enfriador, purificador y molinos dan la granulometría final y retiran impurezas.","Harina seca caliente","Harina molida"),
+  ("ENSAQ","Antioxidante y ensaque",9,"en_desarrollo","Se agrega antioxidante, se pesa en sacos de 50 kg y se almacena.","Harina molida","Harina ensacada"),
+  ("CALDE","Calderos",10,"en_desarrollo","Seis calderos a gas natural generan el vapor para cocción, secado y evaporación.","Gas natural + agua tratada","Vapor"),
+  ("PAMA","Tratamiento de efluentes (PAMA)",11,"en_desarrollo","Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.","Agua de bombeo","Agua tratada + sólidos y aceite recuperados"),
 ]
 # Explicaciones en lenguaje simple (para operarios y visitantes)
 ETAPA_SIMPLE = {

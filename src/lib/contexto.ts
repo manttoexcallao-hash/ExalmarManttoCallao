@@ -8,6 +8,8 @@ export interface Ctx extends Catalogo {
   error: string | null
   perfil: Perfil | null
   esJefe: boolean
+  /** todas las máquinas de la planta, incluidas las etapas en desarrollo (para el flujograma) */
+  activosPlanta: Activo[]
   miEtapa: Etapa | undefined
   ingresar: (email: string, password: string) => Promise<void>
   ingresarDemo: (userId: string) => Promise<void>

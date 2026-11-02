@@ -109,6 +109,16 @@ function PanelJefe() {
             {orden.map((e) => {
               const lista = datos.porEtapa.get(e.id) ?? []
               const c = contar(lista)
+              if (e.estado !== 'activo') {
+                return (
+                  <li key={e.id} className="cerrada">
+                    <div title="Esta etapa todavía está en desarrollo">
+                      <span className="be-nombre">{e.orden}. {e.nombre}</span>
+                      <span className="be-desarrollo">En desarrollo</span>
+                    </div>
+                  </li>
+                )
+              }
               return (
                 <li key={e.id}>
                   <Link to={`/area/${e.codigo}`} title={`Abrir ${e.nombre}`}>
@@ -147,6 +157,7 @@ function PanelJefe() {
         <div>
           <h2 className="seccion">Diagrama de flujo de la planta</h2>
           <p className="muted">
+            Por ahora están habilitadas las etapas 1 y 2; las demás están en desarrollo.{' '}
             {explotado
               ? 'Cada cuadrito es una máquina, con el color de su estado. Tócalo para abrir su ficha.'
               : 'Del barco al saco de harina. Toca una etapa para entrar, o explosiona el diagrama para ver cada máquina.'}
@@ -161,12 +172,25 @@ function PanelJefe() {
       </div>
 
       {explotado ? (
-        <DiagramaExplotado etapas={orden} />
+        <DiagramaExplotado etapas={orden.filter((e) => e.estado === 'activo')} />
       ) : (
         <ol className="viaje">
           {orden.map((e) => {
             const lista = datos.porEtapa.get(e.id) ?? []
             const c = contar(lista)
+            if (e.estado !== 'activo') {
+              return (
+                <li key={e.id} className="cerrada">
+                  <div title="Esta etapa se habilitará en la siguiente fase">
+                    <span className="viaje-icono"><Icono nombre={ICONO_ETAPA[e.codigo] ?? 'pieza'} tam={30} /></span>
+                    <span className="viaje-num">Paso {e.orden}</span>
+                    <b>{e.nombre}</b>
+                    <span className="viaje-txt">{e.explicacion}</span>
+                    <span className="badge gris"><Icono nombre="reloj" tam={14} /> En desarrollo</span>
+                  </div>
+                </li>
+              )
+            }
             return (
               <li key={e.id} className="abierta">
                 <Link to={`/area/${e.codigo}`}>
