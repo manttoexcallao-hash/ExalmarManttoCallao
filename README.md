@@ -15,23 +15,24 @@ Stack: **Vite + React + TypeScript** (frontend en Vercel) y **Supabase** (Postgr
 
 | Rol | Qué ve y qué puede hacer |
 |---|---|
-| **Jefe de planta** (`admin`) | Todas las áreas, todos los problemas reportados, datos por completar y la pantalla **Equipo** para asignar roles y áreas. |
-| **Delegado de área** (`delegado`) | Entra directo a **su área** (p. ej. Recepción). Ve solo esas máquinas, cambia su estado y reporta problemas. |
-| Usuario nuevo (sin rol) | Ve un aviso: “el jefe todavía no te asignó un área”. |
+| **Jefe de planta** (`admin`) | Todo: tablero, flujograma, reportes de todas las áreas, histórico, datos por completar y **Equipo** para asignar roles. |
+| **Encargado de área** (`delegado`) | Su área: ve sus máquinas, **atiende y resuelve** los reportes, revisa el histórico y la guía de cuidado. |
+| **Trabajador interno** (`trabajador`) | Solo **reporta fallas**: elige área → máquina → qué pasó (marcando, escribiendo, dictando o con **nota de voz**). Ve **Mis reportes** y en qué van. |
+| Sin acceso | Ve un aviso para pedir acceso al jefe. |
+
+**Cuentas:** cualquiera se registra en **Crear cuenta** (nombre, celular, correo, contraseña) y entra al instante como trabajador interno. Se ingresa con **correo o celular**, y la sesión queda guardada en el equipo (la próxima vez entra directo). Cada reporte guarda solo **quién lo hizo, su celular y su correo**.
 
 | Pantalla | Para qué sirve |
 |---|---|
-| **Inicio** (jefe) | **Tablero de estado**: % de máquinas que funcionan bien, estado por etapa, horas de parada, máquinas con más reportes. Debajo, el **diagrama de flujo** de las 11 etapas; con **“Explosionar”** cada máquina aparece como un cuadrito de color (verde/amarillo/rojo) que abre su ficha. |
-| **Flujograma** | El flujo completo de la planta en 3 caminos (pescado → harina, líquido → aceite, agua → PAMA) más el vapor de los calderos. Cada etapa tiene una ilustración, sus grupos de máquinas con su estado y un modo **“Recorrer paso a paso”**. |
-| **Área** | Paso 1: elegir una parte del área. Paso 2: tocar una máquina. |
-| **Máquina** | Semáforo (funciona bien / en observación / malograda), botón **Reportar un problema** (3 pasos), sus partes, historial y datos técnicos. |
-| **Problemas** | Lista de reportes, lo más nuevo primero. |
-| **Por completar** | Datos que faltan en el inventario, para imprimir y llevar a campo. |
-| **Buscar** | Buscar por nombre, marca o código SAP. |
-| **Equipo** (jefe) | Asignar rol y área a cada persona. |
-| **¿Cómo se usa?** | Guía de 4 pasos según el rol. |
+| **Inicio** (jefe) | Tablero de estado, reportes sin resolver y diagrama de las 11 etapas (solo Descarga y Recepción habilitadas; el resto “En desarrollo”). |
+| **Flujograma** | Dos vistas: **Toda la planta** (3 caminos con partículas que se mueven por las flechas) y **Detalle: Descarga y Recepción**, el recorrido animado de 15 pasos (chata → desaguadores → malla → tolvas → pozas → colectores → bomba Lamella) con qué hace cada máquina, sus máquinas reales y cómo se cuida. |
+| **Reportar falla** | Área → máquina (buscador) → qué pasó: nota de voz (hasta 2 min), síntomas, dictado voz-a-texto. |
+| **Reportes** | Bandeja: **Nuevos / En atención / Resueltos**, con nota de voz, llamada o WhatsApp a quien reportó, botones **Lo atiendo** y **Resolver** (qué se hizo y la causa). Se actualiza cada 30 s. |
+| **Histórico** | Filtros por periodo, área y estado; reportes por día/semana, máquinas que más fallan, lo que más se reporta, tiempo promedio de solución, línea de tiempo y **descarga para Excel (CSV)**. |
+| **Máquina** | Semáforo (se actualiza solo con los reportes), **Cómo cuidarla** (animación, partes, rutina diaria y periódica, fallas típicas, seguridad), historial y datos técnicos. |
+| **Por completar / Buscar / Equipo** | Igual que antes; Equipo ahora asigna los 3 roles y el celular. |
 
-Sin variables de Supabase, la app corre en **modo demo**: en la pantalla de ingreso se elige un usuario de prueba (jefe, delegada de Recepción, delegado de Descarga o un usuario sin rol).
+Sin variables de Supabase, la app corre en **modo demo** (jefe, encargados, trabajador y usuario sin acceso de prueba; las notas de voz se guardan en el navegador).
 
 ## Correr en local
 
@@ -42,15 +43,12 @@ npm run dev          # http://localhost:5173
 
 ## 1. Supabase (un solo archivo SQL)
 
-Toda la base de datos (tablas, roles, seguridad RLS y los 126 activos) está en **`supabase/exalmar_setup.sql`**.
+Toda la base de datos (tablas, roles, seguridad RLS, notas de voz en Storage, histórico y los 315 activos) está en **`supabase/exalmar_setup.sql`**.
 
 1. Crea el proyecto en https://supabase.com con la cuenta de la empresa.
-2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**. Al final debe mostrar `11 etapas · 44 sistemas · 315 activos`. Se puede ejecutar de nuevo sin duplicar nada.
-3. **Primer jefe:** en **Authentication › Users › Add user**, crea su usuario (marca *Auto Confirm User*). Luego ejecuta en el SQL Editor la sección 3 que está al final del archivo, cambiando el correo:
-   ```sql
-   update perfiles set rol = 'admin', nombre = 'Ing. Caro' where email = 'correo@empresa.com';
-   ```
-4. **Delegados:** créalos igual en Authentication. Aparecen como “Nuevo” en la pantalla **Equipo** de la app, y ahí el jefe les asigna el rol y el área.
+2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**. Al final debe mostrar `11 etapas · 44 sistemas · 315 activos · bucket_voz 1`. Se puede ejecutar de nuevo sin duplicar ni borrar nada (también actualiza una base ya creada).
+3. **Authentication › Sign In / Providers › Email:** desactiva **Confirm email** para que “Crear cuenta” deje entrar al instante.
+4. **Cuentas con rol automático:** `jefe@exalmar.com` (jefe), `recepcion@exalmar.com` y `descarga@exalmar.com` (encargados). Si ya existen reciben su rol al correr el SQL; si se crean después, lo reciben solas. Para más jefes, agrégalos en `privado.roles_iniciales` o desde la pantalla Equipo.
 5. En **Project Settings › API**, copia el `Project URL` y la `anon public key`.
 
 ## 2. Variables de entorno

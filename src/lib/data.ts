@@ -1,13 +1,17 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import seed from '../data/seed.json'
-import type { Activo, Catalogo, Etapa, Falla, NuevaFalla, Perfil, Sistema } from './types'
+import type { Activo, Catalogo, EstadoActivo, EstadoFalla, Etapa, Falla, NuevaFalla, Perfil, Sistema } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
-export const supabase: SupabaseClient | null = url && key ? createClient(url, key) : null
+// persistSession: la sesión queda guardada en el celular, así la próxima vez entra solo.
+export const supabase: SupabaseClient | null =
+  url && key ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } }) : null
 /** Sin variables de Supabase la app funciona con datos locales y usuarios de prueba. */
 export const modoDemo = !supabase
+
+const BUCKET_VOZ = 'notas-voz'
 
 // ---------------------------------------------------------------------------
 // Modo demo: datos del inventario + usuarios de prueba guardados en el navegador
@@ -34,10 +38,11 @@ function catalogoDemo(): Catalogo {
 }
 
 export const PERFILES_DEMO: Perfil[] = [
-  { user_id: 'demo-jefe', email: 'jefe@demo', nombre: 'Ing. Caro', rol: 'admin', etapa_id: null },
-  { user_id: 'demo-recep', email: 'recepcion@demo', nombre: 'Rosa (delegada)', rol: 'delegado', etapa_id: 2 },
-  { user_id: 'demo-desca', email: 'descarga@demo', nombre: 'Luis (delegado)', rol: 'delegado', etapa_id: 1 },
-  { user_id: 'demo-nuevo', email: 'nuevo@demo', nombre: 'Carlos (nuevo)', rol: null, etapa_id: null },
+  { user_id: 'demo-jefe', email: 'jefe@exalmar.com', nombre: 'Ing. Caro', celular: '900000001', rol: 'admin', etapa_id: null },
+  { user_id: 'demo-recep', email: 'recepcion@exalmar.com', nombre: 'Rosa (encargada)', celular: '900000002', rol: 'delegado', etapa_id: 2 },
+  { user_id: 'demo-desca', email: 'descarga@exalmar.com', nombre: 'Luis (encargado)', celular: '900000003', rol: 'delegado', etapa_id: 1 },
+  { user_id: 'demo-trab', email: 'pedro@gmail.com', nombre: 'Pedro (trabajador)', celular: '987654321', rol: 'trabajador', etapa_id: null },
+  { user_id: 'demo-nuevo', email: 'nuevo@gmail.com', nombre: 'Carlos (sin acceso)', celular: null, rol: null, etapa_id: null },
 ]
 
 function leer<T>(clave: string, porDefecto: T): T {
@@ -56,8 +61,75 @@ function guardar(clave: string, valor: unknown) {
   }
 }
 
+/** Últimos 9 dígitos del celular (igual que en la base de datos). */
+export function normalizarCelular(t: string) {
+  const d = t.replace(/\D/g, '')
+  return d ? d.slice(-9) : ''
+}
+
 // ---------------------------------------------------------------------------
-// API usada por la interfaz
+// Sesión
+// ---------------------------------------------------------------------------
+/** Entra con correo o con número de celular. */
+export async function ingresarCon(usuario: string, password: string): Promise<string | null> {
+  const u = usuario.trim()
+  if (!supabase) {
+    const p = listarPerfilesDemo().find((x) => x.email === u.toLowerCase() || (x.celular && x.celular === normalizarCelular(u)))
+    if (!p) throw new Error('No encontramos ese correo o celular.')
+    return p.user_id
+  }
+  let email = u
+  if (!u.includes('@')) {
+    const { data, error } = await supabase.rpc('correo_de_celular', { p_celular: u })
+    if (error || !data) throw new Error('No encontramos una cuenta con ese celular.')
+    email = data as string
+  }
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) throw new Error('Correo/celular o contraseña incorrectos.')
+  return null
+}
+
+export interface DatosRegistro {
+  nombre: string
+  celular: string
+  email: string
+  password: string
+}
+
+/** Crea la cuenta y entra de una vez. Queda como trabajador interno (solo reporta). */
+export async function registrarse(d: DatosRegistro): Promise<string | null> {
+  const celular = normalizarCelular(d.celular)
+  if (celular.length !== 9) throw new Error('Escribe tu celular de 9 dígitos.')
+  if (!supabase) {
+    const todos = listarPerfilesDemo()
+    if (todos.some((p) => p.email === d.email.toLowerCase())) throw new Error('Ese correo ya tiene cuenta. Entra con él.')
+    if (todos.some((p) => p.celular === celular)) throw new Error('Ese celular ya tiene cuenta. Entra con él.')
+    const nuevo: Perfil = { user_id: `demo-${Date.now()}`, email: d.email.toLowerCase(), nombre: d.nombre.trim(), celular, rol: 'trabajador', etapa_id: null }
+    guardar('exalmar-demo-perfiles', [...todos, nuevo])
+    return nuevo.user_id
+  }
+  const { data: libre } = await supabase.rpc('correo_de_celular', { p_celular: celular })
+  if (libre) throw new Error('Ese celular ya tiene cuenta. Entra con él.')
+  const { data, error } = await supabase.auth.signUp({
+    email: d.email.trim(),
+    password: d.password,
+    options: { data: { nombre: d.nombre.trim(), celular } },
+  })
+  if (error) {
+    if (/registered|exists/i.test(error.message)) throw new Error('Ese correo ya tiene cuenta. Entra con él.')
+    if (/password/i.test(error.message)) throw new Error('La contraseña debe tener al menos 6 caracteres.')
+    throw new Error(error.message)
+  }
+  if (!data.session) {
+    // Si en Supabase está activo "Confirm email", primero hay que confirmar el correo.
+    const { error: e2 } = await supabase.auth.signInWithPassword({ email: d.email.trim(), password: d.password })
+    if (e2) throw new Error('Cuenta creada. Revisa tu correo para confirmarla y luego entra.')
+  }
+  return null
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo y perfiles
 // ---------------------------------------------------------------------------
 export async function cargarCatalogo(): Promise<Catalogo> {
   if (!supabase) return catalogoDemo()
@@ -79,7 +151,10 @@ export async function obtenerPerfil(userId: string): Promise<Perfil | null> {
 }
 
 function listarPerfilesDemo(): Perfil[] {
-  return leer('exalmar-demo-perfiles', PERFILES_DEMO)
+  const guardados = leer<Perfil[]>('exalmar-demo-perfiles', [])
+  // se suman los usuarios de prueba nuevos sin perder los cambios guardados
+  const ids = new Set(guardados.map((p) => p.user_id))
+  return [...guardados.map((p) => ({ ...p, celular: p.celular ?? null })), ...PERFILES_DEMO.filter((p) => !ids.has(p.user_id))]
 }
 
 export async function listarPerfiles(): Promise<Perfil[]> {
@@ -95,30 +170,107 @@ export async function actualizarPerfil(userId: string, cambios: Partial<Perfil>)
     return
   }
   const { error } = await supabase.from('perfiles').update(cambios).eq('user_id', userId)
-  if (error) throw new Error(error.message)
+  if (error) {
+    if (/perfiles_celular/.test(error.message)) throw new Error('Ese celular ya lo usa otra persona.')
+    throw new Error(error.message)
+  }
 }
+
+// ---------------------------------------------------------------------------
+// Reportes de fallas
+// ---------------------------------------------------------------------------
+/** Completa campos que no existían en reportes guardados por versiones anteriores. */
+function normalizarFalla(f: Partial<Falla> & Pick<Falla, 'id' | 'activo_id' | 'fecha' | 'sintoma'>): Falla {
+  return {
+    detalle: null, causa_raiz: null, accion: null, horas_parada: null, maquina_parada: false, estado: 'abierta',
+    audio_path: null, audio_segundos: null, reportado_por: null, reportado_celular: null, reportado_email: null,
+    atendido_por: null, atendido_en: null, solucion: null, resuelto_por: null, resuelto_en: null,
+    ...f,
+  } as Falla
+}
+
+const CLAVE_FALLAS = 'exalmar-demo-fallas'
+const fallasDemo = () => leer<Falla[]>(CLAVE_FALLAS, []).map(normalizarFalla)
 
 export async function listarFallas(activoId?: number): Promise<Falla[]> {
   if (!supabase) {
-    const todas = leer<Falla[]>('exalmar-demo-fallas', [])
+    const todas = fallasDemo()
     return (activoId ? todas.filter((f) => f.activo_id === activoId) : todas).sort((x, y) => y.fecha.localeCompare(x.fecha))
   }
-  let q = supabase.from('fallas').select('*').order('fecha', { ascending: false }).limit(500)
+  let q = supabase.from('fallas').select('*').order('fecha', { ascending: false }).limit(2000)
   if (activoId) q = q.eq('activo_id', activoId)
   const { data, error } = await q
   if (error) throw new Error(error.message)
-  return data as Falla[]
+  return (data as Falla[]).map(normalizarFalla)
 }
 
-export async function registrarFalla(f: NuevaFalla): Promise<Falla> {
+export async function registrarFalla(f: NuevaFalla, quien: Perfil | null): Promise<Falla> {
   if (!supabase) {
-    const nueva: Falla = { ...f, id: Date.now(), fecha: new Date().toISOString() }
-    guardar('exalmar-demo-fallas', [nueva, ...leer<Falla[]>('exalmar-demo-fallas', [])])
+    const nueva = normalizarFalla({
+      ...f,
+      id: Date.now(),
+      fecha: new Date().toISOString(),
+      estado: 'abierta',
+      reportado_por: quien?.nombre ?? quien?.email ?? null,
+      reportado_celular: quien?.celular ?? null,
+      reportado_email: quien?.email ?? null,
+      created_by: quien?.user_id ?? null,
+    })
+    guardar(CLAVE_FALLAS, [nueva, ...fallasDemo()])
     return nueva
   }
   const { data, error } = await supabase.from('fallas').insert(f).select().single()
   if (error) throw new Error(error.message)
-  return data as Falla
+  return normalizarFalla(data as Falla)
+}
+
+export interface CambioFalla {
+  estado: EstadoFalla
+  solucion?: string | null
+  causa_raiz?: string | null
+  horas_parada?: number | null
+}
+
+/** Atender, resolver o reabrir un reporte. Quién y cuándo lo pone la base de datos. */
+export async function actualizarFalla(f: Falla, c: CambioFalla, quien: Perfil | null): Promise<Falla> {
+  if (!supabase) {
+    const ahora = new Date().toISOString()
+    const nombre = quien?.nombre ?? quien?.email ?? null
+    const n: Falla = { ...f, ...c }
+    if (c.estado === 'en_atencion') {
+      n.atendido_en = f.atendido_en ?? ahora
+      n.atendido_por = f.atendido_por ?? nombre
+    } else if (c.estado === 'resuelta') {
+      n.resuelto_en = ahora
+      n.resuelto_por = nombre
+      n.atendido_en = f.atendido_en ?? ahora
+      n.atendido_por = f.atendido_por ?? nombre
+    } else {
+      n.resuelto_en = null
+      n.resuelto_por = null
+    }
+    guardar(CLAVE_FALLAS, fallasDemo().map((x) => (x.id === f.id ? n : x)))
+    return n
+  }
+  const { data, error } = await supabase.from('fallas').update(c).eq('id', f.id).select().single()
+  if (error) throw new Error(error.message)
+  return normalizarFalla(data as Falla)
+}
+
+/**
+ * Semáforo según los reportes abiertos de la máquina. En Supabase lo calcula la base de datos
+ * (trigger); aquí solo se lee. En la demo se calcula y se guarda en el navegador.
+ */
+export async function semaforoDe(activoId: number): Promise<EstadoActivo> {
+  if (!supabase) {
+    const abiertas = fallasDemo().filter((f) => f.activo_id === activoId && f.estado !== 'resuelta')
+    const estado: EstadoActivo = abiertas.some((f) => f.maquina_parada) ? 'fuera_de_servicio' : abiertas.length ? 'observado' : 'operativo'
+    await actualizarActivo(activoId, { estado })
+    return estado
+  }
+  const { data, error } = await supabase.from('activos').select('estado').eq('id', activoId).single()
+  if (error) throw new Error(error.message)
+  return (data as { estado: EstadoActivo }).estado
 }
 
 export async function actualizarActivo(id: number, cambios: Partial<Activo>): Promise<void> {
@@ -129,4 +281,71 @@ export async function actualizarActivo(id: number, cambios: Partial<Activo>): Pr
   }
   const { error } = await supabase.from('activos').update(cambios).eq('id', id)
   if (error) throw new Error(error.message)
+}
+
+// ---------------------------------------------------------------------------
+// Notas de voz: Supabase Storage (bucket privado) o, en la demo, IndexedDB del navegador
+// ---------------------------------------------------------------------------
+function extension(tipo: string) {
+  if (tipo.includes('mp4') || tipo.includes('aac')) return 'm4a'
+  if (tipo.includes('ogg')) return 'ogg'
+  return 'webm'
+}
+
+export async function subirAudio(blob: Blob, userId: string): Promise<string> {
+  const nombre = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension(blob.type)}`
+  if (!supabase) {
+    const clave = `demo:${nombre}`
+    await idbGuardar(clave, blob)
+    return clave
+  }
+  const ruta = `${userId}/${nombre}`
+  const { error } = await supabase.storage.from(BUCKET_VOZ).upload(ruta, blob, { contentType: blob.type || 'audio/webm' })
+  if (error) throw new Error(`No se pudo subir la nota de voz: ${error.message}`)
+  return ruta
+}
+
+const cacheUrls = new Map<string, string>()
+export async function urlAudio(ruta: string): Promise<string | null> {
+  if (cacheUrls.has(ruta)) return cacheUrls.get(ruta)!
+  let u: string | null = null
+  if (ruta.startsWith('demo:')) {
+    const b = await idbLeer(ruta)
+    u = b ? URL.createObjectURL(b) : null
+  } else if (supabase) {
+    const { data } = await supabase.storage.from(BUCKET_VOZ).createSignedUrl(ruta, 60 * 60)
+    u = data?.signedUrl ?? null
+  }
+  if (u) cacheUrls.set(ruta, u)
+  return u
+}
+
+function idb(): Promise<IDBDatabase> {
+  return new Promise((ok, mal) => {
+    const r = indexedDB.open('exalmar-demo', 1)
+    r.onupgradeneeded = () => r.result.createObjectStore('audios')
+    r.onsuccess = () => ok(r.result)
+    r.onerror = () => mal(r.error)
+  })
+}
+async function idbGuardar(clave: string, blob: Blob) {
+  const db = await idb()
+  await new Promise<void>((ok, mal) => {
+    const tx = db.transaction('audios', 'readwrite')
+    tx.objectStore('audios').put(blob, clave)
+    tx.oncomplete = () => ok()
+    tx.onerror = () => mal(tx.error)
+  })
+}
+async function idbLeer(clave: string): Promise<Blob | null> {
+  try {
+    const db = await idb()
+    return await new Promise((ok) => {
+      const r = db.transaction('audios').objectStore('audios').get(clave)
+      r.onsuccess = () => ok((r.result as Blob) ?? null)
+      r.onerror = () => ok(null)
+    })
+  } catch {
+    return null
+  }
 }

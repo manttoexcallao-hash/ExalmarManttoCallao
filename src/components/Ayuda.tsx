@@ -4,25 +4,32 @@ import { useCatalogo } from '../lib/contexto'
 import type { NombreIcono } from '../lib/util'
 
 export default function Ayuda({ onCerrar }: { onCerrar: () => void }) {
-  const { esJefe } = useCatalogo()
+  const { esJefe, esTrabajador } = useCatalogo()
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [onCerrar])
 
-  const pasos: [NombreIcono, string, string][] = esJefe
+  const pasos: [NombreIcono, string, string][] = esTrabajador
     ? [
-        ['barco', 'Elige un área', 'En Inicio sigue el camino de la anchoveta y toca un área (por ahora Descarga o Recepción).'],
-        ['engranaje', 'Toca una máquina', 'Verás si funciona bien (verde), si hay que vigilarla (amarillo) o si está malograda (rojo).'],
-        ['alerta', 'Revisa los problemas', 'En "Problemas" ves todo lo que reportaron los delegados, con fecha y quién lo hizo.'],
-        ['equipo', 'Asigna a tu equipo', 'En "Equipo" das el rol de delegado a cada persona y le eliges su área.'],
+        ['casa', 'Elige el área', 'Toca la foto del área donde está la máquina: Descarga o Recepción.'],
+        ['engranaje', 'Toca la máquina', 'Búscala por su nombre o por su grupo (pozas, tolvas, desaguadores…).'],
+        ['micro', 'Cuenta qué pasó', 'Marca lo que notaste o graba una nota de voz: no hace falta escribir.'],
+        ['historial', 'Sigue tu reporte', 'En "Mis reportes" ves si ya lo están atendiendo o si ya se resolvió.'],
+      ]
+    : esJefe
+    ? [
+        ['barco', 'Mira la planta', 'En Inicio ves el estado de todo y en "Flujograma" cómo se conecta cada máquina.'],
+        ['alerta', 'Atiende los reportes', 'En "Reportes" están los nuevos, los que se están atendiendo y los resueltos, con su nota de voz.'],
+        ['historial', 'Revisa el histórico', 'En "Histórico" ves qué máquinas fallan más, cuánto tardan en arreglarse y puedes descargarlo para Excel.'],
+        ['equipo', 'Organiza a tu equipo', 'En "Equipo" das el rol de encargado de área o de trabajador a cada persona.'],
       ]
     : [
         ['casa', 'Entra a tu área', 'En "Mi área" aparecen solo las máquinas que te tocan cuidar.'],
-        ['engranaje', 'Toca una máquina', 'Verás qué hace, de qué partes está hecha y si funciona bien.'],
-        ['alerta', '¿Algo anda mal? Repórtalo', 'Pulsa "Reportar un problema" y responde 3 preguntas. El jefe lo verá al instante.'],
-        ['lista', 'Ayuda a completar datos', 'En "Por completar" están los datos que faltan revisar en campo.'],
+        ['alerta', 'Atiende los reportes', 'En "Reportes" toca "Lo atiendo" y, cuando quede listo, "Resolver" y cuenta qué se hizo.'],
+        ['llave', 'Aprende a cuidarla', 'En cada máquina, la pestaña "Cómo cuidarla" dice qué revisar cada día y las fallas típicas.'],
+        ['historial', 'Revisa el histórico', 'En "Histórico" ves todo lo que pasó en tu área y qué máquinas fallan más.'],
       ]
 
   return (

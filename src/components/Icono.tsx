@@ -34,6 +34,15 @@ const TRAZOS: Record<NombreIcono, string> = {
   salir: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11',
   equipo: 'M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM2 20c0-3 3-5 7-5s7 2 7 5M17 5a3 3 0 0 1 0 6M19 15c2 .6 3 2 3 5',
   reloj: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  micro: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M9 21h6',
+  play: 'M7 4l13 8-13 8V4z',
+  pausa: 'M7 4h3v16H7zM14 4h3v16h-3z',
+  basura: 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3',
+  telefono: 'M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z',
+  historial: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
+  llave: 'M14.5 6.5a4 4 0 0 1 5 5l-2 2-5-5 2-2zM12.5 8.5 4 17v3h3l8.5-8.5M7 17l2 2',
+  descarga: 'M12 3v12M7 10l5 5 5-5M4 19h16',
+  calendario: 'M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
 }
 
 export default function Icono({ nombre, tam = 24, className }: { nombre: NombreIcono; tam?: number; className?: string }) {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import RecorridoFase1 from '../components/RecorridoFase1'
 import Icono from '../components/Icono'
 import Ilustracion, { IlustracionSuelta } from '../components/Ilustracion'
 import { useCatalogo } from '../lib/contexto'
@@ -91,6 +92,36 @@ const TRAZO: Record<Tipo, { color: string; ancho: number; guion?: string; nombre
   vapor: { color: '#d0453a', ancho: 4, guion: '10 8', nombre: 'Vapor de los calderos' },
 }
 
+/** Largo aproximado de una flecha hecha con M/H/V (para que todas las partículas vayan a la misma velocidad). */
+function largo(d: string) {
+  let x = 0, y = 0, total = 0
+  for (const [, cmd, a, b] of d.matchAll(/([MHV])\s*(-?[\d.]+)(?:,(-?[\d.]+))?/g)) {
+    const n = Number(a)
+    if (cmd === 'M') { x = n; y = Number(b) }
+    else if (cmd === 'H') { total += Math.abs(n - x); x = n }
+    else { total += Math.abs(n - y); y = n }
+  }
+  return total
+}
+
+const PEZ_MINI = 'M-9,0 q5,-5 12,0 q-7,5 -12,0 z M3,0 l5,-4 v8 z'
+
+/** Partículas que viajan por la flecha: pececitos, gotas o vapor. */
+function Particulas({ d, tipo }: { d: string; tipo: Tipo }) {
+  const dur = Math.max(3, largo(d) / 110)
+  const n = Math.max(2, Math.min(6, Math.round(dur / 2)))
+  return (
+    <g className={`particulas p-${tipo}`} aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => (
+        <g key={i}>
+          {tipo === 'pescado' ? <path d={PEZ_MINI} /> : tipo === 'vapor' ? <circle r="7" /> : <circle r="5.5" />}
+          <animateMotion dur={`${dur}s`} begin={`${(-dur * i) / n}s`} repeatCount="indefinite" path={d} rotate={tipo === 'pescado' ? 'auto' : undefined} />
+        </g>
+      ))}
+    </g>
+  )
+}
+
 const CARRILES = [
   { y: 70, h: 490, titulo: '1  Camino del pescado: se vuelve harina', clase: 'c1' },
   { y: 580, h: 590, titulo: '2  Camino del líquido: se saca el aceite', clase: 'c2' },
@@ -105,6 +136,9 @@ export default function Flujograma() {
   const navigate = useNavigate()
   const [paso, setPaso] = useState<number | null>(null)
   const [ajustar, setAjustar] = useState(true)
+  const [params, setParams] = useSearchParams()
+  const vista = params.get('vista') === 'fase1' ? 'fase1' : 'planta'
+  const [animar, setAnimar] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 
   const porCodigo = useMemo(() => new Map(etapas.map((e) => [e.codigo, e])), [etapas])
 
@@ -131,14 +165,37 @@ export default function Flujograma() {
     if (puedeVerEtapa(e)) navigate(`/area/${e.codigo}${parte ? `?parte=${parte}` : ''}`)
   }
 
+  const verVista = (v: 'planta' | 'fase1') => setParams(v === 'fase1' ? { vista: 'fase1' } : {}, { replace: true })
+
   return (
     <>
       <div className="titulo-accion">
         <div>
-          <h1>Flujograma de toda la planta</h1>
-          <p className="muted">Cómo la anchoveta se convierte en harina y aceite, con cada grupo de máquinas. Sigue las flechas de izquierda a derecha.</p>
+          <h1>Flujograma de la planta</h1>
+          <p className="muted">Cómo la anchoveta se convierte en harina y aceite. Mira todo el camino o entra al detalle, máquina por máquina.</p>
         </div>
+      </div>
+
+      <div className="pestanas grandes" role="tablist">
+        <button type="button" role="tab" aria-selected={vista === 'planta'} className={vista === 'planta' ? 'activa' : ''} onClick={() => verVista('planta')}>
+          <Icono nombre="flecha" tam={18} /> Toda la planta
+        </button>
+        <button type="button" role="tab" aria-selected={vista === 'fase1'} className={vista === 'fase1' ? 'activa' : ''} onClick={() => verVista('fase1')}>
+          <Icono nombre="engranaje" tam={18} /> Detalle: Descarga y Recepción
+        </button>
+      </div>
+
+      {vista === 'fase1' ? <RecorridoFase1 /> : (<>
+      <div className="titulo-accion barra-flujo">
+        <button type="button" className="aviso-detalle" onClick={() => verVista('fase1')}>
+          <Icono nombre="engranaje" tam={20} />
+          <span><b>¿Qué hace cada máquina de Descarga y Recepción?</b> Míralo en el detalle animado, paso a paso.</span>
+          <Icono nombre="flecha" tam={18} />
+        </button>
         <div className="botones-diagrama">
+          <button type="button" className="btn ghost" onClick={() => setAnimar(!animar)} aria-pressed={animar}>
+            <Icono nombre={animar ? 'pausa' : 'play'} tam={18} /> {animar ? 'Pausar movimiento' : 'Ver en movimiento'}
+          </button>
           <button type="button" className="btn ghost" onClick={() => setAjustar(!ajustar)}>
             <Icono nombre="lupa" tam={18} /> {ajustar ? 'Ver más grande' : 'Ajustar a la pantalla'}
           </button>
@@ -197,6 +254,7 @@ export default function Flujograma() {
               {f.texto && <text x={f.tx} y={f.ty} textAnchor={f.ancla ?? 'start'} className={`flecha-texto t-${f.tipo}`}>{f.texto}</text>}
             </g>
           ))}
+          {animar && FLECHAS.map((f, i) => <Particulas key={`p${i}`} d={f.d} tipo={f.tipo} />)}
 
           {CARRILES.map((c) => (
             <g key={c.clase} className="carril-etiqueta">
@@ -295,6 +353,7 @@ export default function Flujograma() {
           })}
         </svg>
       </div>
+      </>)}
     </>
   )
 }

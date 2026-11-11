@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { actualizarActivo, cargarCatalogo, modoDemo, obtenerPerfil, supabase } from './data'
+import { actualizarActivo, cargarCatalogo, ingresarCon, modoDemo, obtenerPerfil, registrarse, supabase, type DatosRegistro } from './data'
 import { Contexto, type Ctx } from './contexto'
 import type { Activo, Catalogo, Perfil } from './types'
 
@@ -36,7 +36,7 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
     if (!supabase) {
       let guardado: string | null = null
       try {
-        guardado = sessionStorage.getItem(CLAVE_DEMO)
+        guardado = localStorage.getItem(CLAVE_DEMO)
       } catch {
         guardado = null
       }
@@ -72,16 +72,10 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
       .finally(() => setCargando(false))
   }, [llaveCarga])
 
-  const ingresar = useCallback(async (email: string, password: string) => {
-    if (!supabase) return
-    const { error: err } = await supabase.auth.signInWithPassword({ email, password })
-    if (err) throw new Error('Correo o contraseña incorrectos.')
-  }, [])
-
   const ingresarDemo = useCallback(
     async (userId: string) => {
       try {
-        sessionStorage.setItem(CLAVE_DEMO, userId)
+        localStorage.setItem(CLAVE_DEMO, userId)
       } catch {
         /* sin almacenamiento */
       }
@@ -90,21 +84,41 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
     [cargarPerfil],
   )
 
+  const ingresar = useCallback(
+    async (usuario: string, password: string) => {
+      const idDemo = await ingresarCon(usuario, password)
+      if (idDemo) await ingresarDemo(idDemo)
+    },
+    [ingresarDemo],
+  )
+
+  const registrar = useCallback(
+    async (d: DatosRegistro) => {
+      const idDemo = await registrarse(d)
+      if (idDemo) await ingresarDemo(idDemo)
+    },
+    [ingresarDemo],
+  )
+
   const salir = useCallback(async () => {
     if (supabase) await supabase.auth.signOut()
     usuarioActual.current = undefined
     try {
-      sessionStorage.removeItem(CLAVE_DEMO)
+      localStorage.removeItem(CLAVE_DEMO)
     } catch {
       /* sin almacenamiento */
     }
     await cargarPerfil(null)
   }, [cargarPerfil])
 
-  const editarActivo = useCallback(async (id: number, cambios: Partial<Activo>) => {
-    await actualizarActivo(id, cambios)
+  const actualizarLocal = useCallback((id: number, cambios: Partial<Activo>) => {
     setCat((c) => ({ ...c, activos: c.activos.map((a) => (a.id === id ? { ...a, ...cambios } : a)) }))
   }, [])
+
+  const editarActivo = useCallback(async (id: number, cambios: Partial<Activo>) => {
+    await actualizarActivo(id, cambios)
+    actualizarLocal(id, cambios)
+  }, [actualizarLocal])
 
   const valor = useMemo<Ctx>(() => {
     const porSap = new Map<number, Activo>()
@@ -127,10 +141,12 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
       perfil,
       esJefe,
       miEtapa: perfil?.etapa_id ? etapa(perfil.etapa_id) : undefined,
+      esTrabajador: perfil?.rol === 'trabajador',
       ingresar,
       ingresarDemo,
+      registrar,
       salir,
-      puedeVerEtapa: (e) => e.estado === 'activo' && (esJefe || e.id === perfil?.etapa_id),
+      puedeVerEtapa: (e) => e.estado === 'activo' && (esJefe || (perfil?.rol === 'delegado' && e.id === perfil.etapa_id)),
       sistemasDe: (etapaId) => cat.sistemas.filter((s) => s.etapa_id === etapaId).sort((a, b) => a.orden - b.orden),
       activosDe: (sistemaId) => cat.activos.filter((a) => a.sistema_id === sistemaId).sort(ordenar),
       sistema,
@@ -142,8 +158,9 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
       hijos: (a) => (a.sap == null ? [] : cat.activos.filter((h) => h.sap_padre === a.sap).sort(ordenar)),
       padre: (a) => (a.sap_padre == null ? undefined : porSap.get(a.sap_padre)),
       editarActivo,
+      actualizarLocal,
     }
-  }, [cat, iniciando, cargando, error, perfil, ingresar, ingresarDemo, salir, editarActivo])
+  }, [cat, iniciando, cargando, error, perfil, ingresar, ingresarDemo, registrar, salir, editarActivo, actualizarLocal])
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

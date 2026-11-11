@@ -59,6 +59,7 @@ function PanelJefe() {
       total: contar(maquinas),
       porEtapa,
       semana: fallas.filter((f) => new Date(f.fecha).getTime() > hace7).length,
+      sinResolver: fallas.filter((f) => f.estado !== 'resuelta').length,
       horas30: f30.reduce((s, f) => s + (f.horas_parada ?? 0), 0),
       top,
       porCompletar: activos.filter((a) => a.pendientes).length,
@@ -97,8 +98,8 @@ function PanelJefe() {
         </div>
 
         <div className="tablero-kpis">
-          <Link to="/reportes" className="tile"><Icono nombre="alerta" tam={24} /><b>{datos.semana}</b><span>problemas reportados esta semana</span></Link>
-          <Link to="/reportes" className="tile"><Icono nombre="reloj" tam={24} /><b>{datos.horas30} h</b><span>de máquina parada en 30 días</span></Link>
+          <Link to="/reportes" className={`tile ${datos.sinResolver ? 'rojo' : ''}`}><Icono nombre="alerta" tam={24} /><b>{datos.sinResolver}</b><span>{datos.sinResolver === 1 ? 'reporte sin resolver' : 'reportes sin resolver'} · {datos.semana} esta semana</span></Link>
+          <Link to="/historial" className="tile"><Icono nombre="reloj" tam={24} /><b>{datos.horas30} h</b><span>de máquina parada en 30 días</span></Link>
           <Link to="/pendientes" className="tile amarillo"><Icono nombre="lista" tam={24} /><b>{datos.porCompletar}</b><span>fichas con datos por completar</span></Link>
           <Link to="/equipo" className={`tile ${esperan ? 'amarillo' : ''}`}><Icono nombre="equipo" tam={24} /><b>{esperan}</b><span>{esperan === 1 ? 'persona espera su área' : 'personas esperan su área'}</span></Link>
         </div>

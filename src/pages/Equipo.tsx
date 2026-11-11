@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Icono from '../components/Icono'
 import { useCatalogo } from '../lib/contexto'
-import { actualizarPerfil, listarPerfiles, modoDemo } from '../lib/data'
+import { actualizarPerfil, listarPerfiles, modoDemo, normalizarCelular } from '../lib/data'
 import { ROLES } from '../lib/util'
 import type { Perfil, Rol } from '../lib/types'
 
@@ -15,14 +15,19 @@ export default function Equipo() {
     listarPerfiles().then(setPerfiles).catch((e: Error) => setError(e.message))
   }, [])
 
-  async function guardar(p: Perfil, rol: Rol | null, etapaId: number | null, nombre: string) {
+  async function guardar(p: Perfil, rol: Rol | null, etapaId: number | null, nombre: string, celular: string) {
     setError(null)
     if (rol === 'delegado' && !etapaId) {
-      setError('Elige el área del delegado antes de guardar.')
+      setError('Elige el área del encargado antes de guardar.')
       return
     }
     try {
-      const cambios = { rol, etapa_id: rol === 'delegado' ? etapaId : null, nombre: nombre.trim() || p.nombre }
+      const cel = normalizarCelular(celular)
+      if (celular.trim() && cel.length !== 9) {
+        setError('El celular debe tener 9 dígitos.')
+        return
+      }
+      const cambios = { rol, etapa_id: rol === 'delegado' ? etapaId : null, nombre: nombre.trim() || p.nombre, celular: cel || null }
       await actualizarPerfil(p.user_id, cambios)
       setPerfiles((xs) => xs?.map((x) => (x.user_id === p.user_id ? { ...x, ...cambios } : x)) ?? null)
       setGuardado(p.user_id)
@@ -32,19 +37,20 @@ export default function Equipo() {
     }
   }
 
-  const ordenados = [...(perfiles ?? [])].sort((a, b) => Number(!!a.rol) - Number(!!b.rol))
+  const peso = (r: Rol | null) => (r === 'admin' ? 0 : r === 'delegado' ? 1 : r === 'trabajador' ? 2 : 3)
+  const ordenados = [...(perfiles ?? [])].sort((a, b) => peso(a.rol) - peso(b.rol) || (a.nombre ?? '').localeCompare(b.nombre ?? ''))
 
   return (
     <>
       <h1>Mi equipo</h1>
-      <p className="muted">Aquí decides quién es jefe y quién es delegado de cada área. Cada delegado solo ve las máquinas de su área.</p>
+      <p className="muted">Aquí decides el rol de cada persona: <b>{ROLES.admin.nombre}</b>, <b>{ROLES.delegado.nombre}</b> (ve, atiende y cierra los reportes de su área) o <b>{ROLES.trabajador.nombre}</b> (solo reporta fallas).</p>
 
       <details className="panel como-agregar">
         <summary><Icono nombre="ayuda" tam={20} /> ¿Cómo agrego a una persona nueva?</summary>
         <ol>
-          <li>Entra a <b>Supabase › Authentication › Users › Add user</b> y escribe su correo y una contraseña (marca <i>Auto Confirm User</i>).</li>
-          <li>La persona aparecerá aquí abajo como <b>“Nuevo”</b>.</li>
-          <li>Elige su rol y su área y pulsa <b>Guardar</b>. Listo: ya puede entrar.</li>
+          <li>La persona abre la página y toca <b>Crear cuenta</b>: pone su nombre, celular, correo y una contraseña.</li>
+          <li>Entra al instante como <b>{ROLES.trabajador.nombre}</b> y ya puede reportar fallas.</li>
+          <li>Si será encargado de un área, búscala aquí abajo, cambia su rol, elige el área y pulsa <b>Guardar</b>.</li>
         </ol>
         {modoDemo && <p className="muted">En la versión de prueba los cambios se guardan solo en este navegador.</p>}
       </details>
@@ -81,26 +87,32 @@ function FilaPersona({
   esYo: boolean
   etapas: { id: number; nombre: string; estado: string }[]
   guardado: boolean
-  onGuardar: (p: Perfil, rol: Rol | null, etapaId: number | null, nombre: string) => void
+  onGuardar: (p: Perfil, rol: Rol | null, etapaId: number | null, nombre: string, celular: string) => void
 }) {
   const [rol, setRol] = useState<Rol | ''>(p.rol ?? '')
   const [etapaId, setEtapaId] = useState<number | ''>(p.etapa_id ?? '')
   const [nombre, setNombre] = useState(p.nombre ?? '')
+  const [celular, setCelular] = useState(p.celular ?? '')
 
   return (
     <li className={!p.rol ? 'nuevo' : ''}>
       <div className="persona">
-        <Icono nombre={p.rol === 'admin' ? 'persona' : p.rol ? 'equipo' : 'reloj'} tam={26} />
+        <Icono nombre={p.rol === 'admin' ? 'persona' : p.rol === 'delegado' ? 'equipo' : p.rol === 'trabajador' ? 'micro' : 'reloj'} tam={26} />
         <span>
           <input aria-label="Nombre" className="nombre-input" value={nombre} onChange={(e) => setNombre(e.target.value)} disabled={esYo} />
           <small>{p.email}{esYo ? ' · tú' : ''}</small>
         </span>
-        {!p.rol && <span className="badge warn">Nuevo</span>}
+        {!p.rol && <span className="badge warn">Sin acceso</span>}
       </div>
+      <label>
+        Celular
+        <input value={celular} onChange={(e) => setCelular(e.target.value)} inputMode="tel" placeholder="9 dígitos" disabled={esYo} />
+      </label>
       <label>
         Rol
         <select value={rol} onChange={(e) => setRol(e.target.value as Rol | '')} disabled={esYo}>
           <option value="">Sin acceso</option>
+          <option value="trabajador">{ROLES.trabajador.nombre}</option>
           <option value="delegado">{ROLES.delegado.nombre}</option>
           <option value="admin">{ROLES.admin.nombre}</option>
         </select>
@@ -118,7 +130,7 @@ function FilaPersona({
         type="button"
         className="btn"
         disabled={esYo}
-        onClick={() => onGuardar(p, rol || null, etapaId || null, nombre)}
+        onClick={() => onGuardar(p, rol || null, etapaId || null, nombre, celular)}
       >
         {guardado ? <><Icono nombre="check" tam={18} /> Guardado</> : 'Guardar'}
       </button>

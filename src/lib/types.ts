@@ -1,6 +1,7 @@
 export type EstadoEtapa = 'activo' | 'en_desarrollo'
 export type EstadoActivo = 'operativo' | 'observado' | 'fuera_de_servicio'
-export type Rol = 'admin' | 'delegado'
+export type Rol = 'admin' | 'delegado' | 'trabajador'
+export type EstadoFalla = 'abierta' | 'en_atencion' | 'resuelta'
 
 export interface Etapa {
   id: number
@@ -56,19 +57,33 @@ export interface Falla {
   activo_id: number
   fecha: string
   sintoma: string
+  detalle: string | null
   causa_raiz: string | null
   accion: string | null
   horas_parada: number | null
   maquina_parada: boolean
+  estado: EstadoFalla
+  audio_path: string | null
+  audio_segundos: number | null
   reportado_por: string | null
+  reportado_celular: string | null
+  reportado_email: string | null
+  atendido_por: string | null
+  atendido_en: string | null
+  solucion: string | null
+  resuelto_por: string | null
+  resuelto_en: string | null
+  created_by?: string | null
 }
 
-export type NuevaFalla = Omit<Falla, 'id' | 'fecha'>
+/** Lo que manda la app al reportar; quién reportó lo completa la base de datos. */
+export type NuevaFalla = Pick<Falla, 'activo_id' | 'sintoma' | 'detalle' | 'causa_raiz' | 'accion' | 'horas_parada' | 'maquina_parada' | 'audio_path' | 'audio_segundos'>
 
 export interface Perfil {
   user_id: string
   email: string | null
   nombre: string | null
+  celular: string | null
   rol: Rol | null
   etapa_id: number | null
 }

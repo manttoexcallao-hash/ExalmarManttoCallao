@@ -1,10 +1,10 @@
-import type { Activo, EstadoActivo, Rol } from './types'
+import type { Activo, EstadoActivo, EstadoFalla, Rol } from './types'
 
 export type NombreIcono =
   | 'barco' | 'balanza' | 'olla' | 'prensa' | 'gota' | 'vapor' | 'sol' | 'molino' | 'saco' | 'llama' | 'hoja'
   | 'engranaje' | 'bomba' | 'embudo' | 'rayo' | 'faja' | 'tanque' | 'aire' | 'poza' | 'manguera' | 'pieza'
   | 'candado' | 'alerta' | 'check' | 'persona' | 'lupa' | 'lista' | 'casa' | 'ayuda' | 'flecha' | 'salir'
-  | 'equipo' | 'reloj'
+  | 'equipo' | 'reloj' | 'micro' | 'play' | 'pausa' | 'basura' | 'telefono' | 'historial' | 'llave' | 'descarga' | 'calendario'
 
 export function listaPendientes(a: Activo): string[] {
   return a.pendientes ? a.pendientes.split(';').map((p) => p.trim()).filter(Boolean) : []
@@ -78,8 +78,44 @@ export const ESTADOS: Record<EstadoActivo, { texto: string; corto: string; ayuda
 }
 
 export const ROLES: Record<Rol, { nombre: string; que: string }> = {
-  admin: { nombre: 'Jefe de planta', que: 'Ve todas las áreas, revisa los reportes y asigna a los delegados.' },
-  delegado: { nombre: 'Delegado de área', que: 'Cuida las máquinas de su área y reporta cuando algo falla.' },
+  admin: { nombre: 'Jefe de planta', que: 'Ve todas las áreas, revisa el histórico y decide quién hace qué.' },
+  delegado: { nombre: 'Encargado de área', que: 'Cuida las máquinas de su área, atiende y cierra los reportes.' },
+  trabajador: { nombre: 'Trabajador interno', que: 'Reporta fallas en segundos, escribiendo o con una nota de voz.' },
+}
+
+export const ESTADOS_FALLA: Record<EstadoFalla, { texto: string; corto: string; clase: string }> = {
+  abierta: { texto: 'Nuevo, sin atender', corto: 'Nuevo', clase: 'rojo' },
+  en_atencion: { texto: 'Lo están atendiendo', corto: 'En atención', clase: 'warn' },
+  resuelta: { texto: 'Resuelto', corto: 'Resuelto', clase: 'ok' },
+}
+
+/** "hace 5 min", "hace 3 h", "ayer"… */
+export function haceCuanto(iso: string) {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
+  if (min < 1) return 'recién'
+  if (min < 60) return `hace ${min} min`
+  const h = Math.round(min / 60)
+  if (h < 24) return `hace ${h} h`
+  const d = Math.round(h / 24)
+  return d === 1 ? 'ayer' : `hace ${d} días`
+}
+
+/** Duración legible: 95 min -> "1 h 35 min" */
+export function duracion(desde: string, hasta: string) {
+  const min = Math.max(0, Math.round((new Date(hasta).getTime() - new Date(desde).getTime()) / 60000))
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 48) return `${h} h${min % 60 ? ` ${min % 60} min` : ''}`
+  return `${Math.round(h / 24)} días`
+}
+
+export function segundosTexto(s: number) {
+  return `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+}
+
+/** Enlace de WhatsApp para un celular peruano de 9 dígitos. */
+export function enlaceWhatsapp(celular: string, texto: string) {
+  return `https://wa.me/51${celular}?text=${encodeURIComponent(texto)}`
 }
 
 export const SINTOMAS = [
@@ -90,8 +126,28 @@ export const SINTOMAS = [
   'No prende',
   'Huele a quemado',
   'Se trabó o se atascó',
+  'Se salió la cadena o la faja',
+  'Malla rota o picada',
+  'Cayó un objeto extraño',
 ] as const
 
 export function fechaCorta(iso: string) {
   return new Date(iso).toLocaleString('es-PE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+/** Normaliza texto para buscar: sin tildes, sin "N°", sin ceros a la izquierda ("POZA N°03" -> "poza 3"). */
+export function normalizarBusqueda(t: string) {
+  return t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/n\s*[°º.]\s*/g, ' ')
+    .replace(/\b0+(\d)/g, '$1')
+    .replace(/\s+/g, ' ')
+}
+
+/** ¿El texto contiene todas las palabras buscadas? */
+export function coincide(texto: string, consulta: string) {
+  const t = normalizarBusqueda(texto)
+  return normalizarBusqueda(consulta).split(' ').filter(Boolean).every((p) => t.includes(p))
 }

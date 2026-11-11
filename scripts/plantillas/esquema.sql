@@ -1,6 +1,7 @@
 -- Exalmar · Planta Callao · Gestión de activos de mantenimiento
 -- Jerarquía compatible con Quant / SAP: Etapa (área) > Sistema > Equipo > Ítem mantenible
--- Roles: JEFE (admin) ve y edita todo · DELEGADO ve y reporta solo en su área.
+-- Roles: JEFE (admin) ve y edita todo · ENCARGADO DE ÁREA (delegado) ve, atiende y reporta en su área
+--        · TRABAJADOR INTERNO (trabajador) solo reporta fallas, eligiendo el área y la máquina.
 
 -- =====================================================================
 -- 1. TABLAS
@@ -69,12 +70,16 @@ create table if not exists perfiles (
   user_id    uuid primary key references auth.users(id) on delete cascade,
   email      text,
   nombre     text,
-  rol        text check (rol in ('admin','delegado')),          -- null = pendiente
+  rol        text,                                              -- admin | delegado | trabajador | null = sin acceso
   etapa_id   bigint references etapas(id) on delete set null,   -- área del delegado
   created_at timestamptz not null default now(),
   constraint delegado_con_area check (rol is distinct from 'delegado' or etapa_id is not null)
 );
 create index if not exists perfiles_etapa_idx on perfiles(etapa_id);
+alter table perfiles add column if not exists celular text;
+alter table perfiles drop constraint if exists perfiles_rol_check;
+alter table perfiles add constraint perfiles_rol_check check (rol in ('admin','delegado','trabajador'));
+create unique index if not exists perfiles_celular_uidx on perfiles(celular) where celular is not null;
 
 create table if not exists fallas (
   id              bigint generated always as identity primary key,
@@ -90,6 +95,22 @@ create table if not exists fallas (
   created_at      timestamptz not null default now()
 );
 alter table fallas add column if not exists maquina_parada boolean not null default false;
+-- Seguimiento del reporte (histórico): abierta -> en_atencion -> resuelta
+alter table fallas add column if not exists detalle           text;        -- nota escrita o dictada por voz
+alter table fallas add column if not exists estado            text not null default 'abierta';
+alter table fallas add column if not exists audio_path        text;        -- nota de voz en Storage (bucket notas-voz)
+alter table fallas add column if not exists audio_segundos    int;
+alter table fallas add column if not exists reportado_celular text;
+alter table fallas add column if not exists reportado_email   text;
+alter table fallas add column if not exists atendido_por      text;
+alter table fallas add column if not exists atendido_en       timestamptz;
+alter table fallas add column if not exists solucion          text;
+alter table fallas add column if not exists resuelto_por      text;
+alter table fallas add column if not exists resuelto_en       timestamptz;
+alter table fallas drop constraint if exists fallas_estado_check;
+alter table fallas add constraint fallas_estado_check check (estado in ('abierta','en_atencion','resuelta'));
+create index if not exists fallas_fecha_idx on fallas(fecha desc);
+create index if not exists fallas_estado_idx on fallas(estado);
 create index if not exists fallas_activo_idx on fallas(activo_id);
 create index if not exists fallas_created_by_idx on fallas(created_by);
 
@@ -149,12 +170,25 @@ language sql stable security definer set search_path = '' as $$
   )
 $$;
 
+-- ¿La máquina está en una etapa habilitada? (el trabajador interno solo reporta en esas)
+create or replace function privado.activo_habilitado(p_activo bigint) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.activos a
+    join public.sistemas s on s.id = a.sistema_id
+    join public.etapas e on e.id = s.etapa_id
+    where a.id = p_activo and e.estado = 'activo'
+  )
+$$;
+
 revoke all on function privado.rol_actual() from public, anon;
 revoke all on function privado.etapa_actual() from public, anon;
 revoke all on function privado.activo_en_mi_area(bigint) from public, anon;
 grant execute on function privado.rol_actual() to authenticated;
 grant execute on function privado.etapa_actual() to authenticated;
 grant execute on function privado.activo_en_mi_area(bigint) to authenticated;
+revoke all on function privado.activo_habilitado(bigint) from public, anon;
+grant execute on function privado.activo_habilitado(bigint) to authenticated;
 
 -- Keep-alive: consulta mínima que llama el cron diario de Vercel (api/keep-alive.ts) para que
 -- Supabase gratuito no pause el proyecto en épocas sin uso. No lee ni expone ningún dato.
@@ -163,18 +197,126 @@ language sql stable security invoker set search_path = '' as $$ select now() $$;
 revoke all on function public.keep_alive() from public;
 grant execute on function public.keep_alive() to anon, authenticated;
 
--- Al crear un usuario en Authentication se crea su perfil (pendiente de rol).
+-- Celular normalizado: solo los últimos 9 dígitos (ej. "+51 987 654 321" -> "987654321")
+create or replace function privado.normalizar_celular(p text) returns text
+language sql immutable set search_path = '' as $$
+  select nullif(right(regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g'), 9), '')
+$$;
+
+-- Cuentas con rol definido de antemano (se aplica al crearlas o al correr este archivo).
+create table if not exists privado.roles_iniciales (
+  email         text primary key,
+  rol           text not null check (rol in ('admin','delegado','trabajador')),
+  etapa_codigo  text,
+  nombre        text
+);
+insert into privado.roles_iniciales (email, rol, etapa_codigo, nombre) values
+  ('jefe@exalmar.com',      'admin',    null,    'Jefe de planta'),
+  ('recepcion@exalmar.com', 'delegado', 'RECEP', 'Encargado de Recepción'),
+  ('descarga@exalmar.com',  'delegado', 'DESCA', 'Encargado de Descarga')
+on conflict (email) do nothing;
+
+-- Al crear un usuario (desde "Crear cuenta" en la app o en Authentication) se crea su perfil
+-- con nombre y celular. Quien se registra solo queda como TRABAJADOR INTERNO (solo reporta);
+-- el jefe puede cambiarlo en la pantalla Equipo.
 create or replace function privado.crear_perfil() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_cel   text := privado.normalizar_celular(new.raw_user_meta_data->>'celular');
+  v_ini   privado.roles_iniciales%rowtype;
+  v_etapa bigint;
+  v_rol   text;
 begin
-  insert into public.perfiles (user_id, email, nombre)
-  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'nombre', split_part(new.email, '@', 1)))
+  if v_cel is not null and exists (select 1 from public.perfiles where celular = v_cel) then
+    v_cel := null; -- ese celular ya lo usa otra cuenta
+  end if;
+  select * into v_ini from privado.roles_iniciales where email = lower(new.email);
+  select id into v_etapa from public.etapas where codigo = v_ini.etapa_codigo;
+  v_rol := coalesce(v_ini.rol, 'trabajador');
+  if v_rol = 'delegado' and v_etapa is null then v_rol := 'trabajador'; end if;
+  insert into public.perfiles (user_id, email, nombre, celular, rol, etapa_id)
+  values (
+    new.id, new.email,
+    coalesce(nullif(trim(new.raw_user_meta_data->>'nombre'), ''), v_ini.nombre, split_part(new.email, '@', 1)),
+    v_cel, v_rol, case when v_rol = 'delegado' then v_etapa end
+  )
   on conflict (user_id) do nothing;
   return new;
 end $$;
 revoke all on function privado.crear_perfil() from public, anon, authenticated;
 drop trigger if exists al_crear_usuario on auth.users;
 create trigger al_crear_usuario after insert on auth.users for each row execute function privado.crear_perfil();
+
+-- Ingresar con el celular: la app pide el correo que corresponde a ese número y entra con la
+-- contraseña de siempre. Solo devuelve el correo si el número existe (no lista usuarios).
+create or replace function public.correo_de_celular(p_celular text) returns text
+language sql stable security definer set search_path = '' as $$
+  select email from public.perfiles where celular = privado.normalizar_celular(p_celular) limit 1
+$$;
+revoke all on function public.correo_de_celular(text) from public;
+grant execute on function public.correo_de_celular(text) to anon, authenticated;
+
+-- Cada reporte guarda solo quién lo hizo (nombre, celular y correo de su cuenta)
+create or replace function privado.falla_completar() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_p public.perfiles%rowtype;
+begin
+  select * into v_p from public.perfiles where user_id = (select auth.uid());
+  if found then
+    new.reportado_por     := coalesce(v_p.nombre, v_p.email);
+    new.reportado_celular := v_p.celular;
+    new.reportado_email   := v_p.email;
+  end if;
+  if tg_op = 'INSERT' then
+    new.estado := 'abierta';
+    new.atendido_por := null; new.atendido_en := null;
+    new.resuelto_por := null; new.resuelto_en := null; new.solucion := null;
+  end if;
+  return new;
+end $$;
+revoke all on function privado.falla_completar() from public, anon, authenticated;
+drop trigger if exists fallas_completar on fallas;
+create trigger fallas_completar before insert on fallas for each row execute function privado.falla_completar();
+
+-- Al cambiar el estado de un reporte se pone la fecha y quién lo atendió / resolvió
+create or replace function privado.falla_seguimiento() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_quien text;
+begin
+  if new.estado is distinct from old.estado then
+    select coalesce(nombre, email) into v_quien from public.perfiles where user_id = (select auth.uid());
+    if new.estado = 'en_atencion' then
+      new.atendido_en := coalesce(new.atendido_en, now()); new.atendido_por := coalesce(new.atendido_por, v_quien);
+    elsif new.estado = 'resuelta' then
+      new.resuelto_en := now(); new.resuelto_por := coalesce(v_quien, new.resuelto_por);
+      new.atendido_en := coalesce(new.atendido_en, now()); new.atendido_por := coalesce(new.atendido_por, v_quien);
+    else
+      new.resuelto_en := null; new.resuelto_por := null;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function privado.falla_seguimiento() from public, anon, authenticated;
+drop trigger if exists fallas_seguimiento on fallas;
+create trigger fallas_seguimiento before update on fallas for each row execute function privado.falla_seguimiento();
+
+-- El semáforo de la máquina sigue a sus reportes abiertos:
+-- alguno la paró -> malograda · alguno abierto -> en observación · todos resueltos -> funciona bien
+create or replace function privado.falla_semaforo() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_activo bigint := coalesce(new.activo_id, old.activo_id);
+begin
+  update public.activos set estado = case
+      when exists (select 1 from public.fallas where activo_id = v_activo and estado <> 'resuelta' and maquina_parada) then 'fuera_de_servicio'
+      when exists (select 1 from public.fallas where activo_id = v_activo and estado <> 'resuelta') then 'observado'
+      else 'operativo' end
+  where id = v_activo;
+  return null;
+end $$;
+revoke all on function privado.falla_semaforo() from public, anon, authenticated;
+drop trigger if exists fallas_semaforo on fallas;
+create trigger fallas_semaforo after insert or delete or update of estado, maquina_parada on fallas
+  for each row execute function privado.falla_semaforo();
 
 -- =====================================================================
 -- 3. SEGURIDAD (RLS): sin login no se ve nada
@@ -210,9 +352,11 @@ begin
   end loop;
 end $$;
 
--- activos: el jefe ve todo; el delegado solo los de su área y puede cambiar su estado
+-- activos: el jefe ve todo; el encargado solo los de su área y puede cambiar su estado;
+-- el trabajador interno ve (para elegir) las máquinas de las etapas habilitadas, sin editarlas
 create policy "ver activos de mi area" on activos for select to authenticated
-  using ((select privado.activo_en_mi_area(id)));
+  using ((select privado.activo_en_mi_area(id))
+         or ((select privado.rol_actual()) = 'trabajador' and privado.activo_habilitado(id)));
 create policy "cambiar estado en mi area" on activos for update to authenticated
   using ((select privado.activo_en_mi_area(id)))
   with check ((select privado.activo_en_mi_area(id)));
@@ -229,16 +373,20 @@ create policy "ver documentos" on documentos for select to authenticated
          or (activo_id is not null and (select privado.activo_en_mi_area(activo_id)))
          or (etapa_id is not null and etapa_id = (select privado.etapa_actual())));
 
--- fallas: se reportan y ven en el área propia; el autor o el jefe corrigen
-create policy "ver fallas de mi area" on fallas for select to authenticated
-  using ((select privado.activo_en_mi_area(activo_id)));
-create policy "reportar en mi area" on fallas for insert to authenticated
-  with check ((select privado.activo_en_mi_area(activo_id)) and created_by = (select auth.uid()));
-create policy "autor o jefe edita" on fallas for update to authenticated
-  using (created_by = (select auth.uid()) or (select privado.rol_actual()) = 'admin')
-  with check (created_by = (select auth.uid()) or (select privado.rol_actual()) = 'admin');
-create policy "autor o jefe borra" on fallas for delete to authenticated
-  using (created_by = (select auth.uid()) or (select privado.rol_actual()) = 'admin');
+-- fallas: el jefe ve todas; el encargado las de su área; el trabajador las que él reportó.
+-- Reporta: el encargado en su área y el trabajador en cualquier etapa habilitada.
+-- Atienden y resuelven: el jefe y el encargado del área. Solo el jefe borra.
+create policy "ver fallas" on fallas for select to authenticated
+  using ((select privado.activo_en_mi_area(activo_id)) or created_by = (select auth.uid()));
+create policy "reportar falla" on fallas for insert to authenticated
+  with check (created_by = (select auth.uid())
+              and ((select privado.activo_en_mi_area(activo_id))
+                   or ((select privado.rol_actual()) = 'trabajador' and privado.activo_habilitado(activo_id))));
+create policy "atender o resolver" on fallas for update to authenticated
+  using ((select privado.activo_en_mi_area(activo_id)))
+  with check ((select privado.activo_en_mi_area(activo_id)));
+create policy "jefe borra fallas" on fallas for delete to authenticated
+  using ((select privado.rol_actual()) = 'admin');
 
 -- perfiles: cada uno ve el suyo; el jefe ve y asigna roles a todos
 create policy "ver mi perfil o jefe" on perfiles for select to authenticated
@@ -251,3 +399,27 @@ create policy "jefe borra perfiles" on perfiles for delete to authenticated
 
 -- sin acceso para visitantes sin login
 revoke all on etapas, sistemas, activos, fallas, repuestos, documentos, perfiles from anon;
+
+-- =====================================================================
+-- 4. NOTAS DE VOZ (Supabase Storage, bucket privado "notas-voz")
+-- Cada audio se guarda en una carpeta con el id de quien lo grabó: <user_id>/<archivo>
+-- =====================================================================
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('notas-voz', 'notas-voz', false, 10485760)          -- máx. 10 MB por audio
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit;
+
+drop policy if exists "notas de voz: subir" on storage.objects;
+drop policy if exists "notas de voz: escuchar" on storage.objects;
+drop policy if exists "notas de voz: borrar" on storage.objects;
+create policy "notas de voz: subir" on storage.objects for insert to authenticated
+  with check (bucket_id = 'notas-voz'
+              and (storage.foldername(name))[1] = (select auth.uid())::text
+              and (select privado.rol_actual()) is not null);
+-- se escucha si es tuya o si puedes ver el reporte que la usa
+create policy "notas de voz: escuchar" on storage.objects for select to authenticated
+  using (bucket_id = 'notas-voz'
+         and ((storage.foldername(name))[1] = (select auth.uid())::text
+              or exists (select 1 from public.fallas f where f.audio_path = objects.name)));
+create policy "notas de voz: borrar" on storage.objects for delete to authenticated
+  using (bucket_id = 'notas-voz'
+         and ((storage.foldername(name))[1] = (select auth.uid())::text or (select privado.rol_actual()) = 'admin'));

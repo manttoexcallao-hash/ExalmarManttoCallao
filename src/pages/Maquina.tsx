@@ -3,26 +3,29 @@ import { Link, useParams } from 'react-router-dom'
 import Icono from '../components/Icono'
 import Semaforo from '../components/Semaforo'
 import Reportar from '../components/Reportar'
+import TarjetaFalla from '../components/TarjetaFalla'
+import GuiaMantenimiento from '../components/GuiaMantenimiento'
 import { useCatalogo } from '../lib/contexto'
-import { listarFallas } from '../lib/data'
-import { fechaCorta, iconoFamilia, listaPendientes, paraQueSirve, subtitulo, titulo } from '../lib/util'
-import type { Activo, EstadoActivo, Falla } from '../lib/types'
+import { guiaDe } from '../lib/mantenimiento'
+import { useFallas } from '../lib/useFallas'
+import { iconoFamilia, listaPendientes, paraQueSirve, subtitulo, titulo } from '../lib/util'
+import type { Activo, EstadoActivo } from '../lib/types'
 
-type Pestana = 'partes' | 'historial' | 'datos'
+type Pestana = 'partes' | 'historial' | 'cuidado' | 'datos'
 
 export default function Maquina() {
   const { id } = useParams()
-  const { activos, sistema, etapaDeActivo, hijos, padre, editarActivo, esJefe } = useCatalogo()
+  const { activos, sistema, etapaDeActivo, hijos, padre, editarActivo, esJefe, esTrabajador } = useCatalogo()
   const a = activos.find((x) => x.id === Number(id))
-  const [fallas, setFallas] = useState<Falla[]>([])
+  const { fallas: lista, error: errFallas, cambiar, agregar } = useFallas({ activoId: a?.id })
+  const fallas = lista ?? []
   const [reportando, setReportando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [pestana, setPestana] = useState<Pestana>('partes')
 
   useEffect(() => {
     if (!a) return
-    listarFallas(a.id).then(setFallas).catch((e: Error) => setAviso(e.message))
-    setPestana(hijos(a).length ? 'partes' : 'historial')
+    setPestana(hijos(a).length ? 'partes' : 'cuidado')
   }, [a?.id])
 
   if (!a) return <p className="vacio">No encontramos esa máquina o no pertenece a tu área. <Link to="/">Volver</Link></p>
@@ -33,6 +36,8 @@ export default function Maquina() {
   const pa = padre(a)
   const pend = listaPendientes(a)
   const uso = paraQueSirve(a.descripcion)
+  const guia = guiaDe(a, sis?.codigo)
+  const abiertas = fallas.filter((f) => f.estado !== 'resuelta').length
 
   async function cambiarEstado(e: EstadoActivo) {
     try {
@@ -56,14 +61,14 @@ export default function Maquina() {
         <div className="ficha-titulo">
           <span className="familia">{a.clasificacion === 'equipo' ? 'Máquina' : 'Pieza'} · {a.familia}</span>
           <h1>{titulo(a)}{subtitulo(a) ? <small className="sub-h1"> · {subtitulo(a)}</small> : null}</h1>
-          <p className="grande-txt">{uso ?? sis?.explicacion}</p>
+          <p className="grande-txt">{uso ?? guia.queHace ?? sis?.explicacion}</p>
           {pa && (
             <p className="muted">Es parte de: <Link to={`/maquina/${pa.id}`}>{titulo(pa)}{subtitulo(pa) ? ` · ${subtitulo(pa)}` : ''}</Link></p>
           )}
         </div>
       </section>
 
-      {aviso && <div className="alerta">{aviso}</div>}
+      {(aviso || errFallas) && <div className="alerta">{aviso ?? errFallas}</div>}
 
       <section className="panel estado-panel">
         <div>
@@ -78,7 +83,8 @@ export default function Maquina() {
 
       <div className="pestanas" role="tablist">
         {partes.length > 0 && <Tab id="partes" actual={pestana} set={setPestana}>Sus partes ({partes.length})</Tab>}
-        <Tab id="historial" actual={pestana} set={setPestana}>Historial ({fallas.length})</Tab>
+        <Tab id="cuidado" actual={pestana} set={setPestana}><Icono nombre="llave" tam={16} /> Cómo cuidarla</Tab>
+        <Tab id="historial" actual={pestana} set={setPestana}>Historial ({fallas.length}){abiertas ? ` · ${abiertas} abierto${abiertas === 1 ? '' : 's'}` : ''}</Tab>
         <Tab id="datos" actual={pestana} set={setPestana}>Datos técnicos{pend.length ? ` · faltan ${pend.length}` : ''}</Tab>
       </div>
 
@@ -97,19 +103,13 @@ export default function Maquina() {
           (fallas.length === 0 ? (
             <p className="vacio"><Icono nombre="check" tam={22} /> Nadie ha reportado problemas en esta máquina.</p>
           ) : (
-            <ol className="historial">
+            <ul className="lista-fallas">
               {fallas.map((f) => (
-                <li key={f.id} className={f.maquina_parada ? 'parada' : ''}>
-                  <time>{fechaCorta(f.fecha)}</time>
-                  <b>{f.sintoma}</b>
-                  {f.maquina_parada && <span className="badge rojo">Se paró {f.horas_parada ? `${f.horas_parada} h` : ''}</span>}
-                  {f.accion && <span>Qué se hizo: {f.accion}</span>}
-                  {f.causa_raiz && <span>Causa: {f.causa_raiz}</span>}
-                  <small>Reportó: {f.reportado_por ?? '—'}</small>
-                </li>
+                <TarjetaFalla key={f.id} f={f} conMaquina={false} puedeGestionar={!esTrabajador} onCambiar={cambiar} />
               ))}
-            </ol>
+            </ul>
           ))}
+        {pestana === 'cuidado' && <GuiaMantenimiento guia={guia} />}
         {pestana === 'datos' && <DatosTecnicos a={a} pend={pend} />}
       </section>
 
@@ -118,7 +118,7 @@ export default function Maquina() {
           activo={a}
           onCerrar={() => setReportando(false)}
           onListo={(f) => {
-            setFallas((x) => [f, ...x])
+            agregar(f)
             setPestana('historial')
           }}
         />
