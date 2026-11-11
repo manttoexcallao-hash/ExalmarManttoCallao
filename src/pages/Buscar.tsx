@@ -31,7 +31,6 @@ export default function Buscar() {
           placeholder="Escribe un nombre, marca o código SAP. Ej.: poza, Sumitomo, 45040"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          autoFocus
         />
         <label className="check"><input type="checkbox" checked={soloMal} onChange={(e) => setSoloMal(e.target.checked)} /> Solo las que tienen problema</label>
       </div>

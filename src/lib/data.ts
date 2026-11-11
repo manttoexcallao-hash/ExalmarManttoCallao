@@ -1,5 +1,4 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import seed from '../data/seed.json'
 import type { Activo, Catalogo, EstadoActivo, EstadoFalla, Etapa, Falla, NuevaFalla, Perfil, Sistema } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -16,7 +15,9 @@ const BUCKET_VOZ = 'notas-voz'
 // ---------------------------------------------------------------------------
 // Modo demo: datos del inventario + usuarios de prueba guardados en el navegador
 // ---------------------------------------------------------------------------
-function catalogoDemo(): Catalogo {
+// seed.json solo se descarga en la versión demo; con Supabase nunca se pide.
+async function catalogoDemo(): Promise<Catalogo> {
+  const seed = (await import('../data/seed.json')).default
   const etapas: Etapa[] = seed.etapas.map((e, i) => ({ id: i + 1, ...e }) as Etapa)
   const idEtapa = new Map(etapas.map((e) => [e.codigo, e.id]))
   const sistemas: Sistema[] = seed.sistemas.map((s, i) => ({
@@ -139,7 +140,7 @@ export async function registrarse(d: DatosRegistro): Promise<string | null> {
 // Catálogo y perfiles
 // ---------------------------------------------------------------------------
 export async function cargarCatalogo(): Promise<Catalogo> {
-  if (!supabase) return catalogoDemo()
+  if (!supabase) return await catalogoDemo()
   const [e, s, a] = await Promise.all([
     supabase.from('etapas').select('*').order('orden'),
     supabase.from('sistemas').select('*').order('orden'),
@@ -318,13 +319,22 @@ export async function urlAudio(ruta: string): Promise<string | null> {
   let u: string | null = null
   if (ruta.startsWith('demo:')) {
     const b = await idbLeer(ruta)
-    u = b ? URL.createObjectURL(b) : null
+    u = b ? await comoDataUrl(b) : null
   } else if (supabase) {
     const { data } = await supabase.storage.from(BUCKET_VOZ).createSignedUrl(ruta, 60 * 60)
     u = data?.signedUrl ?? null
   }
   if (u) cacheUrls.set(ruta, u)
   return u
+}
+
+function comoDataUrl(b: Blob): Promise<string> {
+  return new Promise((ok, mal) => {
+    const r = new FileReader()
+    r.onload = () => ok(r.result as string)
+    r.onerror = () => mal(r.error)
+    r.readAsDataURL(b)
+  })
 }
 
 function idb(): Promise<IDBDatabase> {

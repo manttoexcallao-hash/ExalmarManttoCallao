@@ -1,16 +1,10 @@
-import { useEffect } from 'react'
+import Dialogo from './Dialogo'
 import Icono from './Icono'
 import { useCatalogo } from '../lib/contexto'
 import type { NombreIcono } from '../lib/util'
 
 export default function Ayuda({ onCerrar }: { onCerrar: () => void }) {
   const { esJefe, esTrabajador } = useCatalogo()
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()
-    window.addEventListener('keydown', esc)
-    return () => window.removeEventListener('keydown', esc)
-  }, [onCerrar])
-
   const pasos: [NombreIcono, string, string][] = esTrabajador
     ? [
         ['casa', 'Elige el área', 'Toca la foto del área donde está el problema: Descarga o Recepción.'],
@@ -33,9 +27,8 @@ export default function Ayuda({ onCerrar }: { onCerrar: () => void }) {
       ]
 
   return (
-    <div className="modal-fondo" role="presentation" onClick={onCerrar}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="ayuda-titulo" onClick={(e) => e.stopPropagation()}>
-        <h2 id="ayuda-titulo">¿Cómo se usa?</h2>
+    <Dialogo titulo="¿Cómo se usa?" onCerrar={onCerrar}>
+        <h2>¿Cómo se usa?</h2>
         <ol className="pasos-ayuda">
           {pasos.map(([ic, t, d], i) => (
             <li key={t}>
@@ -46,7 +39,6 @@ export default function Ayuda({ onCerrar }: { onCerrar: () => void }) {
           ))}
         </ol>
         <button type="button" className="btn grande" onClick={onCerrar}>Entendido</button>
-      </div>
-    </div>
+    </Dialogo>
   )
 }

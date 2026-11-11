@@ -148,6 +148,16 @@ export function normalizarBusqueda(t: string) {
 
 /** ¿El texto contiene todas las palabras buscadas? */
 export function coincide(texto: string, consulta: string) {
-  const t = normalizarBusqueda(texto)
-  return normalizarBusqueda(consulta).split(' ').filter(Boolean).every((p) => t.includes(p))
+  const palabras = normalizarBusqueda(consulta).split(' ').filter(Boolean)
+  if (!palabras.length) return true
+  const patron = new RegExp(palabras.map((p) => `(?=.*${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`).join(''))
+  return patron.test(normalizarBusqueda(texto))
+}
+
+/** Tiempo promedio entre que se reporta y se resuelve. */
+export function promedioSolucion(fs: { fecha: string; resuelto_en: string | null }[]): string | null {
+  const conFin = fs.filter((f) => f.resuelto_en)
+  if (!conFin.length) return null
+  const ms = conFin.reduce((s, f) => s + (new Date(f.resuelto_en!).getTime() - new Date(f.fecha).getTime()), 0) / conFin.length
+  return duracion(new Date(0).toISOString(), new Date(ms).toISOString())
 }

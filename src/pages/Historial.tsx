@@ -4,9 +4,8 @@ import Icono from '../components/Icono'
 import TarjetaFalla from '../components/TarjetaFalla'
 import { useCatalogo } from '../lib/contexto'
 import { useFallas } from '../lib/useFallas'
-import { coincide, ESTADOS_FALLA, subtitulo, titulo } from '../lib/util'
+import { coincide, ESTADOS_FALLA, promedioSolucion, subtitulo, titulo } from '../lib/util'
 import type { Activo, EstadoFalla, Falla } from '../lib/types'
-import { promedioSolucion } from './Reportes'
 
 type Rango = '7' | '30' | '90' | '365' | 'todo'
 const RANGOS: [Rango, string][] = [['7', '7 días'], ['30', '30 días'], ['90', '3 meses'], ['365', '1 año'], ['todo', 'Todo']]
@@ -53,10 +52,9 @@ export default function Historial() {
     ]
     const csv = filas.map((fila) => fila.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n')
     const enlace = document.createElement('a')
-    enlace.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }))
+    enlace.href = `data:text/csv;charset=utf-8,${encodeURIComponent('\ufeff' + csv)}`
     enlace.download = `historico-fallas-${new Date().toISOString().slice(0, 10)}.csv`
     enlace.click()
-    setTimeout(() => URL.revokeObjectURL(enlace.href), 1000)
   }
 
   // agrupar la línea de tiempo por día

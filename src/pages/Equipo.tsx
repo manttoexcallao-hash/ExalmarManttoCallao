@@ -76,6 +76,9 @@ export default function Equipo() {
   )
 }
 
+const ICONO_ROL: Record<Rol, 'persona' | 'equipo' | 'micro'> = { admin: 'persona', delegado: 'equipo', trabajador: 'micro' }
+const TEXTO_SIN_AREA: Record<Rol | 'ninguno', string> = { delegado: 'Elige un área', admin: 'Todas', trabajador: 'Cualquiera', ninguno: '—' }
+
 function FilaPersona({
   p,
   esYo,
@@ -97,7 +100,7 @@ function FilaPersona({
   return (
     <li className={!p.rol ? 'nuevo' : ''}>
       <div className="persona">
-        <Icono nombre={p.rol === 'admin' ? 'persona' : p.rol === 'delegado' ? 'equipo' : p.rol === 'trabajador' ? 'micro' : 'reloj'} tam={26} />
+        <Icono nombre={p.rol ? ICONO_ROL[p.rol] : 'reloj'} tam={26} />
         <span>
           <input aria-label="Nombre" className="nombre-input" value={nombre} onChange={(e) => setNombre(e.target.value)} disabled={esYo} />
           <small>{p.email ?? 'Solo con celular'}{esYo ? ' · tú' : ''}</small>
@@ -120,7 +123,7 @@ function FilaPersona({
       <label>
         Área
         <select value={etapaId} onChange={(e) => setEtapaId(e.target.value ? Number(e.target.value) : '')} disabled={esYo || rol !== 'delegado'}>
-          <option value="">{rol === 'delegado' ? 'Elige un área' : rol === 'admin' ? 'Todas' : '—'}</option>
+          <option value="">{TEXTO_SIN_AREA[rol || 'ninguno']}</option>
           {etapas.map((e) => (
             <option key={e.id} value={e.id}>{e.nombre}{e.estado !== 'activo' ? ' (próximamente)' : ''}</option>
           ))}

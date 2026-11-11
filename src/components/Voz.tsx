@@ -17,7 +17,7 @@ function tipoSoportado(): string {
   return tipos.find((t) => MediaRecorder.isTypeSupported?.(t)) ?? ''
 }
 
-export const puedeGrabar = () =>
+const puedeGrabar = () =>
   typeof window !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined'
 
 /**
@@ -224,6 +224,12 @@ export function BotonDictar({ onTexto }: { onTexto: (t: string) => void }) {
 export function NotaGuardada({ ruta, segundos }: { ruta: string; segundos: number | null }) {
   const [url, setUrl] = useState<string | null>(null)
   const [estado, setEstado] = useState<'inicial' | 'cargando' | 'error'>('inicial')
+  const audio = useRef<HTMLAudioElement>(null)
+
+  // se reproduce apenas carga, porque la persona tocó "Escuchar"
+  useEffect(() => {
+    if (url) audio.current?.play().catch(() => undefined)
+  }, [url])
 
   async function cargar() {
     setEstado('cargando')
@@ -232,7 +238,7 @@ export function NotaGuardada({ ruta, segundos }: { ruta: string; segundos: numbe
     else setEstado('error')
   }
 
-  if (url) return <audio className="nota-audio" src={url} controls autoPlay preload="auto" />
+  if (url) return <audio ref={audio} className="nota-audio" src={url} controls preload="auto" />
   return (
     <button type="button" className="btn-nota" onClick={cargar} disabled={estado === 'cargando'}>
       <span className="play"><Icono nombre="play" tam={14} /></span>

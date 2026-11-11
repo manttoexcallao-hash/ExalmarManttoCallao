@@ -28,9 +28,9 @@ export async function GET(request: Request): Promise<Response> {
     headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: '{}',
   })
-  const cuerpo = await r.text()
-  return Response.json(
-    { ok: r.ok, estado: r.status, respuesta: cuerpo, ms: Date.now() - inicio, fecha: new Date().toISOString() },
-    { status: r.ok ? 200 : 502 },
-  )
+  const datos = { estado: r.status, ms: Date.now() - inicio, fecha: new Date().toISOString() }
+  if (!r.ok) {
+    return Response.json({ ok: false, ...datos, error: `Supabase respondió ${r.status} ${r.statusText}` }, { status: 502 })
+  }
+  return Response.json({ ok: true, ...datos, respuesta: await r.text() })
 }

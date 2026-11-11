@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import EntraSale from '../components/EntraSale'
 import Icono from '../components/Icono'
 import Semaforo from '../components/Semaforo'
 import { useCatalogo } from '../lib/contexto'
@@ -47,11 +48,7 @@ export default function Area({ codigo: codigoProp }: { codigo?: string }) {
           {!esJefe && <p className="muted">Hola, {perfil?.nombre}. Esta es tu área:</p>}
           <h1>{etapa.nombre}</h1>
           <p className="grande-txt">{etapa.explicacion}</p>
-          <div className="entra-sale">
-            <span><em>Entra</em>{etapa.entrada}</span>
-            <Icono nombre="flecha" tam={22} />
-            <span><em>Sale</em>{etapa.salida}</span>
-          </div>
+          <EntraSale etapa={etapa} />
         </div>
       </section>
 

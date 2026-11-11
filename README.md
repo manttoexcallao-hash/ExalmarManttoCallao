@@ -78,15 +78,9 @@ Supabase pausa los proyectos gratuitos cuando pasan unos 7 días sin actividad, 
 
 Si el proyecto llegara a pausarse igual, se reactiva desde el panel de Supabase con **Restore project**, sin perder datos.
 
-## Actualizar el inventario
+## Base de datos: un solo archivo
 
-Cuando Exalmar o Quant envíen un inventario corregido, primero procésalo con el Excel depurado (hoja `Inventario`) y luego ejecuta:
-
-```bash
-python scripts/generar_datos.py ruta/Exalmar_Callao_Fase1_Inventario_Depurado.xlsx
-```
-
-El script lee también `docs/Diagrama_de_bloques_Planta_Callao.xlsx` (la clasificación de cada bloque por etapa y sistema está en `scripts/diagrama.py`) y regenera `src/data/seed.json` y `supabase/exalmar_setup.sql`. El esquema base está en `scripts/plantillas/esquema.sql`; si cambias tablas, edítalo ahí y vuelve a correr el script.
+Todo vive en **`supabase/exalmar_setup.sql`** (tablas, seguridad, notas de voz y los 315 activos). Si hay que cambiar algo de la base de datos o agregar máquinas, se edita **ese mismo archivo** y se vuelve a correr en el SQL Editor: no borra ni duplica nada. Los datos de la versión demo están en `src/data/seed.json`.
 
 ## Modelo de datos
 

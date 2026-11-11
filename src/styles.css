@@ -355,7 +355,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 
 /* ---------- Modales ---------- */
 .modal-fondo { position: fixed; inset: 0; background: rgba(12,30,48,.55); display: grid; place-items: center; padding: 1rem; z-index: 50; }
-.modal { background: var(--papel); border-radius: 20px; padding: 1.5rem 1.6rem; width: min(560px, 100%); max-height: calc(100vh - 2rem); overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.modal { background: var(--papel); color: var(--texto); border: 0; border-radius: 20px; padding: 0; width: min(560px, calc(100% - 2rem)); max-height: calc(100vh - 2rem); overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.modal::backdrop { background: rgba(12,30,48,.55); }
+.modal[open] { animation: aparecer .2s ease-out; }
+.modal-cuerpo { padding: 1.5rem 1.6rem; }
+.modal-cuerpo > .muted { margin: 0; }
 .modal > .muted { margin: 0; }
 .progreso { display: flex; gap: .4rem; margin: .6rem 0 1.1rem; }
 .progreso span { flex: 1; height: 7px; border-radius: 9px; background: #e5eaef; }

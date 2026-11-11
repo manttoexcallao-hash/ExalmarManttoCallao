@@ -104,10 +104,11 @@ export const RECORRIDO: PasoRecorrido[] = [
 ]
 
 export function maquinasDelPaso(p: PasoRecorrido, activos: Activo[], codigoSistema: (a: Activo) => string | undefined) {
+  const sistemas = new Set(p.sistemas)
   return activos.filter((a) => {
     if (a.clasificacion !== 'equipo') return false
     const cod = codigoSistema(a)
-    if (!cod || !p.sistemas.includes(cod)) return false
+    if (!cod || !sistemas.has(cod)) return false
     if (p.familia && !p.familia.test(a.familia ?? '')) return false
     if (p.descripcion && !p.descripcion.test(a.descripcion)) return false
     return true

@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Icono from '../components/Icono'
 import TarjetaFalla from '../components/TarjetaFalla'
 import { useCatalogo } from '../lib/contexto'
 import { modoDemo } from '../lib/data'
 import { useFallas } from '../lib/useFallas'
-import { coincide, duracion, ESTADOS_FALLA } from '../lib/util'
+import { coincide, ESTADOS_FALLA, promedioSolucion } from '../lib/util'
 import type { EstadoFalla, Falla } from '../lib/types'
 
 const PESTANAS: EstadoFalla[] = ['abierta', 'en_atencion', 'resuelta']
@@ -24,27 +24,15 @@ function Bandeja() {
   const [busca, setBusca] = useState('')
   const [soloParadas, setSoloParadas] = useState(false)
 
-  const visibles = (fallas ?? []).filter((f) => {
+  const pasaFiltro = (f: Falla) => {
     const a = activoDe(f)
     const e = etapaDe(f)
-    if (area && e?.id !== area) return false
-    if (soloParadas && !f.maquina_parada) return false
-    return !busca.trim() || coincide(`${a?.descripcion ?? ''} ${a?.familia ?? ''} ${e?.nombre ?? ''} ${f.sintoma} ${f.detalle ?? ''} ${f.reportado_por ?? ''}`, busca)
-  })
-
+    const texto = `${a?.descripcion ?? ''} ${a?.familia ?? ''} ${e?.nombre ?? ''} ${f.sintoma} ${f.detalle ?? ''} ${f.reportado_por ?? ''}`
+    return (!area || e?.id === area) && (!soloParadas || f.maquina_parada) && coincide(texto, busca)
+  }
+  const visibles = (fallas ?? []).filter(pasaFiltro)
   const cuenta = (e: EstadoFalla) => visibles.filter((f) => f.estado === e).length
-  const lista = visibles
-    .filter((f) => f.estado === pestana)
-    .sort((x, y) =>
-      pestana === 'resuelta'
-        ? (y.resuelto_en ?? '').localeCompare(x.resuelto_en ?? '')
-        : Number(y.maquina_parada) - Number(x.maquina_parada) || y.fecha.localeCompare(x.fecha),
-    )
-
-  const hace30 = Date.now() - 30 * 864e5
-  const resueltas30 = visibles.filter((f) => f.resuelto_en && new Date(f.resuelto_en).getTime() > hace30)
-  const promedio = promedioSolucion(resueltas30)
-  const paradasAhora = visibles.filter((f) => f.estado !== 'resuelta' && f.maquina_parada).length
+  const lista = ordenar(visibles.filter((f) => f.estado === pestana), pestana)
 
   return (
     <>
@@ -58,13 +46,7 @@ function Bandeja() {
         <Link to="/reportar" className="btn grande peligro"><Icono nombre="alerta" tam={20} /> Nuevo reporte</Link>
       </div>
 
-      <div className="kpis-reportes">
-        <div className={`kpi ${cuenta('abierta') ? 'rojo' : ''}`}><b>{cuenta('abierta')}</b><span>nuevos sin atender</span></div>
-        <div className={`kpi ${cuenta('en_atencion') ? 'ambar' : ''}`}><b>{cuenta('en_atencion')}</b><span>en atención</span></div>
-        <div className={`kpi ${paradasAhora ? 'rojo' : ''}`}><b>{paradasAhora}</b><span>máquinas paradas ahora</span></div>
-        <div className="kpi verde"><b>{resueltas30.length}</b><span>resueltos en 30 días</span></div>
-        <div className="kpi"><b>{promedio ?? '—'}</b><span>tiempo promedio para resolver</span></div>
-      </div>
+      <KpisBandeja visibles={visibles} />
 
       <div className="pestanas" role="tablist">
         {PESTANAS.map((e) => (
@@ -90,20 +72,9 @@ function Bandeja() {
       </div>
 
       {error && <div className="alerta">{error}</div>}
-      {fallas === null ? (
-        <p className="vacio">Cargando…</p>
-      ) : lista.length === 0 ? (
-        <p className="vacio">
-          <Icono nombre="check" tam={22} />{' '}
-          {pestana === 'abierta' ? 'No hay reportes nuevos. ¡Todo en orden!' : pestana === 'en_atencion' ? 'Nadie está atendiendo un reporte ahora.' : 'Todavía no hay reportes resueltos.'}
-        </p>
-      ) : (
-        <ul className="lista-fallas">
-          {lista.map((f) => (
-            <TarjetaFalla key={f.id} f={f} activo={activoDe(f)} etapa={etapaDe(f)} puedeGestionar onCambiar={cambiar} />
-          ))}
-        </ul>
-      )}
+      <ListaBandeja cargando={fallas === null} lista={lista} pestana={pestana}>
+        {(f) => <TarjetaFalla key={f.id} f={f} activo={activoDe(f)} etapa={etapaDe(f)} puedeGestionar onCambiar={cambiar} />}
+      </ListaBandeja>
       {modoDemo && <p className="muted nota">Versión de prueba: los reportes se guardan solo en este navegador.</p>}
     </>
   )
@@ -139,9 +110,37 @@ function MisReportes() {
   )
 }
 
-export function promedioSolucion(fs: Falla[]): string | null {
-  const conFin = fs.filter((f) => f.resuelto_en)
-  if (!conFin.length) return null
-  const ms = conFin.reduce((s, f) => s + (new Date(f.resuelto_en!).getTime() - new Date(f.fecha).getTime()), 0) / conFin.length
-  return duracion(new Date(0).toISOString(), new Date(ms).toISOString())
+function ordenar(fs: Falla[], pestana: EstadoFalla) {
+  if (pestana === 'resuelta') return [...fs].sort((x, y) => (y.resuelto_en ?? '').localeCompare(x.resuelto_en ?? ''))
+  // primero las que pararon la máquina, luego las más nuevas
+  return [...fs].sort((x, y) => Number(y.maquina_parada) - Number(x.maquina_parada) || y.fecha.localeCompare(x.fecha))
+}
+
+function KpisBandeja({ visibles }: { visibles: Falla[] }) {
+  const hace30 = Date.now() - 30 * 864e5
+  const resueltas30 = visibles.filter((f) => f.resuelto_en && new Date(f.resuelto_en).getTime() > hace30)
+  const abiertas = visibles.filter((f) => f.estado === 'abierta').length
+  const enAtencion = visibles.filter((f) => f.estado === 'en_atencion').length
+  const paradas = visibles.filter((f) => f.estado !== 'resuelta' && f.maquina_parada).length
+  return (
+    <div className="kpis-reportes">
+      <div className={`kpi ${abiertas ? 'rojo' : ''}`}><b>{abiertas}</b><span>nuevos sin atender</span></div>
+      <div className={`kpi ${enAtencion ? 'ambar' : ''}`}><b>{enAtencion}</b><span>en atención</span></div>
+      <div className={`kpi ${paradas ? 'rojo' : ''}`}><b>{paradas}</b><span>máquinas paradas ahora</span></div>
+      <div className="kpi verde"><b>{resueltas30.length}</b><span>resueltos en 30 días</span></div>
+      <div className="kpi"><b>{promedioSolucion(resueltas30) ?? '—'}</b><span>tiempo promedio para resolver</span></div>
+    </div>
+  )
+}
+
+const VACIO: Record<EstadoFalla, string> = {
+  abierta: 'No hay reportes nuevos. ¡Todo en orden!',
+  en_atencion: 'Nadie está atendiendo un reporte ahora.',
+  resuelta: 'Todavía no hay reportes resueltos.',
+}
+
+function ListaBandeja({ cargando, lista, pestana, children }: { cargando: boolean; lista: Falla[]; pestana: EstadoFalla; children: (f: Falla) => ReactNode }) {
+  if (cargando) return <p className="vacio">Cargando…</p>
+  if (!lista.length) return <p className="vacio"><Icono nombre="check" tam={22} /> {VACIO[pestana]}</p>
+  return <ul className="lista-fallas">{lista.map(children)}</ul>
 }

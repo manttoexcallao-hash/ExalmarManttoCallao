@@ -2,7 +2,8 @@
 -- EXALMAR · Planta Callao · SETUP COMPLETO DE BASE DE DATOS (un solo archivo)
 -- Pegar todo en Supabase > SQL Editor > Run. Se puede ejecutar más de una vez:
 -- no borra nada ni duplica datos.
--- Generado por scripts/generar_datos.py desde el inventario Quant/Exalmar (jul–set 2026).
+-- Datos: inventario Quant/Exalmar (jul–set 2026) y diagrama de bloques de la Planta Callao.
+-- Este es el ÚNICO archivo de base de datos: cualquier cambio se hace aquí mismo.
 -- =====================================================================
 begin;
 

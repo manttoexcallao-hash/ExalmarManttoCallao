@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Icono from '../components/Icono'
 import Semaforo from '../components/Semaforo'
@@ -9,39 +9,37 @@ import { useCatalogo } from '../lib/contexto'
 import { guiaDe } from '../lib/mantenimiento'
 import { useFallas } from '../lib/useFallas'
 import { iconoFamilia, listaPendientes, paraQueSirve, subtitulo, titulo } from '../lib/util'
-import type { Activo, EstadoActivo } from '../lib/types'
+import type { Activo, EstadoActivo, Falla } from '../lib/types'
+import type { CambioFalla } from '../lib/data'
 
 type Pestana = 'partes' | 'historial' | 'cuidado' | 'datos'
 
 export default function Maquina() {
   const { id } = useParams()
-  const { activos, sistema, etapaDeActivo, hijos, padre, editarActivo, esJefe, esTrabajador } = useCatalogo()
+  const { activos } = useCatalogo()
   const a = activos.find((x) => x.id === Number(id))
-  const { fallas: lista, error: errFallas, cambiar, agregar } = useFallas({ activoId: a?.id })
+  if (!a) return <p className="vacio">No encontramos esa máquina o no pertenece a tu área. <Link to="/">Volver</Link></p>
+  // key: al cambiar de máquina la ficha empieza de cero (pestaña, avisos…)
+  return <FichaMaquina key={a.id} a={a} />
+}
+
+function FichaMaquina({ a }: { a: Activo }) {
+  const { sistema, hijos, editarActivo, esTrabajador } = useCatalogo()
+  const { fallas: lista, error: errFallas, cambiar, agregar } = useFallas({ activoId: a.id })
   const fallas = lista ?? []
+  const partes = hijos(a)
   const [reportando, setReportando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
-  const [pestana, setPestana] = useState<Pestana>('partes')
-
-  useEffect(() => {
-    if (!a) return
-    setPestana(hijos(a).length ? 'partes' : 'cuidado')
-  }, [a?.id])
-
-  if (!a) return <p className="vacio">No encontramos esa máquina o no pertenece a tu área. <Link to="/">Volver</Link></p>
+  const [pestana, setPestana] = useState<Pestana>(() => (partes.length ? 'partes' : 'cuidado'))
 
   const sis = sistema(a.sistema_id)
-  const et = etapaDeActivo(a)
-  const partes = hijos(a)
-  const pa = padre(a)
   const pend = listaPendientes(a)
-  const uso = paraQueSirve(a.descripcion)
   const guia = guiaDe(a, sis?.codigo)
   const abiertas = fallas.filter((f) => f.estado !== 'resuelta').length
 
   async function cambiarEstado(e: EstadoActivo) {
     try {
-      await editarActivo(a!.id, { estado: e })
+      await editarActivo(a.id, { estado: e })
     } catch (er) {
       setAviso((er as Error).message)
     }
@@ -49,24 +47,8 @@ export default function Maquina() {
 
   return (
     <>
-      <nav className="migas">
-        {esJefe && <><Link to="/">Inicio</Link> › </>}
-        {et && <Link to={esJefe ? `/area/${et.codigo}` : '/'}>{et.nombre}</Link>} ›{' '}
-        {sis && et && <Link to={`${esJefe ? `/area/${et.codigo}` : '/'}?parte=${sis.codigo}`}>{sis.nombre}</Link>} ›{' '}
-        <span>{titulo(a)}</span>
-      </nav>
-
-      <section className={`ficha-cab estado-${a.estado}`}>
-        <span className="ficha-icono"><Icono nombre={iconoFamilia(a.familia)} tam={44} /></span>
-        <div className="ficha-titulo">
-          <span className="familia">{a.clasificacion === 'equipo' ? 'Máquina' : 'Pieza'} · {a.familia}</span>
-          <h1>{titulo(a)}{subtitulo(a) ? <small className="sub-h1"> · {subtitulo(a)}</small> : null}</h1>
-          <p className="grande-txt">{uso ?? guia.queHace ?? sis?.explicacion}</p>
-          {pa && (
-            <p className="muted">Es parte de: <Link to={`/maquina/${pa.id}`}>{titulo(pa)}{subtitulo(pa) ? ` · ${subtitulo(pa)}` : ''}</Link></p>
-          )}
-        </div>
-      </section>
+      <Migas a={a} />
+      <CabeceraFicha a={a} queHace={guia.queHace} />
 
       {(aviso || errFallas) && <div className="alerta">{aviso ?? errFallas}</div>}
 
@@ -99,16 +81,7 @@ export default function Maquina() {
             ))}
           </div>
         )}
-        {pestana === 'historial' &&
-          (fallas.length === 0 ? (
-            <p className="vacio"><Icono nombre="check" tam={22} /> Nadie ha reportado problemas en esta máquina.</p>
-          ) : (
-            <ul className="lista-fallas">
-              {fallas.map((f) => (
-                <TarjetaFalla key={f.id} f={f} conMaquina={false} puedeGestionar={!esTrabajador} onCambiar={cambiar} />
-              ))}
-            </ul>
-          ))}
+        {pestana === 'historial' && <HistorialMaquina fallas={fallas} puedeGestionar={!esTrabajador} onCambiar={cambiar} />}
         {pestana === 'cuidado' && <GuiaMantenimiento guia={guia} />}
         {pestana === 'datos' && <DatosTecnicos a={a} pend={pend} />}
       </section>
@@ -124,6 +97,48 @@ export default function Maquina() {
         />
       )}
     </>
+  )
+}
+
+function Migas({ a }: { a: Activo }) {
+  const { sistema, etapaDeActivo, esJefe } = useCatalogo()
+  const sis = sistema(a.sistema_id)
+  const et = etapaDeActivo(a)
+  const base = esJefe && et ? `/area/${et.codigo}` : '/'
+  return (
+    <nav className="migas">
+      {esJefe && <><Link to="/">Inicio</Link> › </>}
+      {et && <Link to={base}>{et.nombre}</Link>} ›{' '}
+      {sis && et && <Link to={`${base}?parte=${sis.codigo}`}>{sis.nombre}</Link>} ›{' '}
+      <span>{titulo(a)}</span>
+    </nav>
+  )
+}
+
+function CabeceraFicha({ a, queHace }: { a: Activo; queHace: string }) {
+  const { sistema, padre } = useCatalogo()
+  const pa = padre(a)
+  return (
+    <section className={`ficha-cab estado-${a.estado}`}>
+      <span className="ficha-icono"><Icono nombre={iconoFamilia(a.familia)} tam={44} /></span>
+      <div className="ficha-titulo">
+        <span className="familia">{a.clasificacion === 'equipo' ? 'Máquina' : 'Pieza'} · {a.familia}</span>
+        <h1>{titulo(a)}{subtitulo(a) ? <small className="sub-h1"> · {subtitulo(a)}</small> : null}</h1>
+        <p className="grande-txt">{paraQueSirve(a.descripcion) ?? queHace ?? sistema(a.sistema_id)?.explicacion}</p>
+        {pa && (
+          <p className="muted">Es parte de: <Link to={`/maquina/${pa.id}`}>{titulo(pa)}{subtitulo(pa) ? ` · ${subtitulo(pa)}` : ''}</Link></p>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function HistorialMaquina({ fallas, puedeGestionar, onCambiar }: { fallas: Falla[]; puedeGestionar: boolean; onCambiar: (f: Falla, c: CambioFalla) => Promise<void> }) {
+  if (!fallas.length) return <p className="vacio"><Icono nombre="check" tam={22} /> Nadie ha reportado problemas en esta máquina.</p>
+  return (
+    <ul className="lista-fallas">
+      {fallas.map((f) => <TarjetaFalla key={f.id} f={f} conMaquina={false} puedeGestionar={puedeGestionar} onCambiar={onCambiar} />)}
+    </ul>
   )
 }
 

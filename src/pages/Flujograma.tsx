@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import RecorridoFase1 from '../components/RecorridoFase1'
+import EntraSale from '../components/EntraSale'
 import Icono from '../components/Icono'
 import Ilustracion, { IlustracionSuelta } from '../components/Ilustracion'
 import { useCatalogo } from '../lib/contexto'
 import { ICONO_ETAPA, type NombreIcono } from '../lib/util'
-import type { EstadoActivo, Etapa } from '../lib/types'
+import type { EstadoActivo, Etapa, Sistema } from '../lib/types'
 
 /*
  * Flujograma completo de la Planta Callao.
@@ -132,12 +133,39 @@ const ORDEN_TOUR = ['DESCA', 'RECEP', 'COCCI', 'PRENS', 'ACEIT', 'EVAPO', 'SECAD
 const COLOR_ESTADO: Record<EstadoActivo, string> = { operativo: '#23955f', observado: '#d4870f', fuera_de_servicio: '#c63a2c' }
 
 export default function Flujograma() {
+  const [params, setParams] = useSearchParams()
+  const vista = params.get('vista') === 'fase1' ? 'fase1' : 'planta'
+  const verVista = (v: 'planta' | 'fase1') => setParams(v === 'fase1' ? { vista: 'fase1' } : {}, { replace: true })
+
+  return (
+    <>
+      <div className="titulo-accion">
+        <div>
+          <h1>Flujograma de la planta</h1>
+          <p className="muted">Cómo la anchoveta se convierte en harina y aceite. Mira todo el camino o entra al detalle, máquina por máquina.</p>
+        </div>
+      </div>
+
+      <div className="pestanas grandes" role="tablist">
+        <button type="button" role="tab" aria-selected={vista === 'planta'} className={vista === 'planta' ? 'activa' : ''} onClick={() => verVista('planta')}>
+          <Icono nombre="flecha" tam={18} /> Toda la planta
+        </button>
+        <button type="button" role="tab" aria-selected={vista === 'fase1'} className={vista === 'fase1' ? 'activa' : ''} onClick={() => verVista('fase1')}>
+          <Icono nombre="engranaje" tam={18} /> Detalle: Descarga y Recepción
+        </button>
+      </div>
+
+      {vista === 'fase1' ? <RecorridoFase1 /> : <PlantaCompleta onDetalle={() => verVista('fase1')} />}
+    </>
+  )
+}
+
+/** Las 11 etapas en 3 caminos, con partículas moviéndose y recorrido paso a paso. */
+function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
   const { etapas, activosPlanta: activos, sistemasDe, puedeVerEtapa } = useCatalogo()
   const navigate = useNavigate()
   const [paso, setPaso] = useState<number | null>(null)
   const [ajustar, setAjustar] = useState(true)
-  const [params, setParams] = useSearchParams()
-  const vista = params.get('vista') === 'fase1' ? 'fase1' : 'planta'
   const [animar, setAnimar] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 
   const porCodigo = useMemo(() => new Map(etapas.map((e) => [e.codigo, e])), [etapas])
@@ -165,47 +193,16 @@ export default function Flujograma() {
     if (puedeVerEtapa(e)) navigate(`/area/${e.codigo}${parte ? `?parte=${parte}` : ''}`)
   }
 
-  const verVista = (v: 'planta' | 'fase1') => setParams(v === 'fase1' ? { vista: 'fase1' } : {}, { replace: true })
-
   return (
     <>
-      <div className="titulo-accion">
-        <div>
-          <h1>Flujograma de la planta</h1>
-          <p className="muted">Cómo la anchoveta se convierte en harina y aceite. Mira todo el camino o entra al detalle, máquina por máquina.</p>
-        </div>
-      </div>
-
-      <div className="pestanas grandes" role="tablist">
-        <button type="button" role="tab" aria-selected={vista === 'planta'} className={vista === 'planta' ? 'activa' : ''} onClick={() => verVista('planta')}>
-          <Icono nombre="flecha" tam={18} /> Toda la planta
-        </button>
-        <button type="button" role="tab" aria-selected={vista === 'fase1'} className={vista === 'fase1' ? 'activa' : ''} onClick={() => verVista('fase1')}>
-          <Icono nombre="engranaje" tam={18} /> Detalle: Descarga y Recepción
-        </button>
-      </div>
-
-      {vista === 'fase1' ? <RecorridoFase1 /> : (<>
       <div className="titulo-accion barra-flujo">
-        <button type="button" className="aviso-detalle" onClick={() => verVista('fase1')}>
+        <button type="button" className="aviso-detalle" onClick={onDetalle}>
           <Icono nombre="engranaje" tam={20} />
           <span><b>¿Qué hace cada máquina de Descarga y Recepción?</b> Míralo en el detalle animado, paso a paso.</span>
           <Icono nombre="flecha" tam={18} />
         </button>
         <div className="botones-diagrama">
-          <button type="button" className="btn ghost" onClick={() => setAnimar(!animar)} aria-pressed={animar}>
-            <Icono nombre={animar ? 'pausa' : 'play'} tam={18} /> {animar ? 'Pausar movimiento' : 'Ver en movimiento'}
-          </button>
-          <button type="button" className="btn ghost" onClick={() => setAjustar(!ajustar)}>
-            <Icono nombre="lupa" tam={18} /> {ajustar ? 'Ver más grande' : 'Ajustar a la pantalla'}
-          </button>
-          {paso == null ? (
-            <button type="button" className="btn grande" onClick={() => setPaso(0)}>
-              <Icono nombre="flecha" tam={20} /> Recorrer paso a paso
-            </button>
-          ) : (
-            <button type="button" className="btn grande ghost" onClick={() => setPaso(null)}>Ver todo el flujo</button>
-          )}
+          <BotonesFlujo animar={animar} setAnimar={setAnimar} ajustar={ajustar} setAjustar={setAjustar} guiado={paso != null} setGuiado={(g) => setPaso(g ? 0 : null)} />
         </div>
       </div>
 
@@ -234,7 +231,7 @@ export default function Flujograma() {
       )}
 
       <div className={`flujo-lienzo ${ajustar ? 'ajustado' : 'grande'}`}>
-        <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className={`flujo-svg ${paso != null ? 'guiado' : ''}`} role="img" aria-label="Flujograma completo de la planta de harina y aceite de pescado">
+        <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className={`flujo-svg ${paso != null ? 'guiado' : ''}`} role="group" aria-label="Flujograma completo de la planta de harina y aceite de pescado">
           <defs>
             {(Object.keys(TRAZO) as Tipo[]).map((t) => (
               <marker key={t} id={`punta-${t}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
@@ -248,13 +245,13 @@ export default function Flujograma() {
             <rect key={c.clase} x="10" y={c.y} width={ANCHO - 20} height={c.h} rx="22" className={`carril ${c.clase}`} />
           ))}
 
-          {FLECHAS.map((f, i) => (
-            <g key={i} className="flecha">
+          {FLECHAS.map((f) => (
+            <g key={f.d} className="flecha">
               <path d={f.d} fill="none" stroke={TRAZO[f.tipo].color} strokeWidth={TRAZO[f.tipo].ancho} strokeDasharray={TRAZO[f.tipo].guion} strokeLinejoin="round" markerEnd={`url(#punta-${f.tipo})`} />
               {f.texto && <text x={f.tx} y={f.ty} textAnchor={f.ancla ?? 'start'} className={`flecha-texto t-${f.tipo}`}>{f.texto}</text>}
             </g>
           ))}
-          {animar && FLECHAS.map((f, i) => <Particulas key={`p${i}`} d={f.d} tipo={f.tipo} />)}
+          {animar && FLECHAS.map((f) => <Particulas key={`p-${f.d}`} d={f.d} tipo={f.tipo} />)}
 
           {CARRILES.map((c) => (
             <g key={c.clase} className="carril-etiqueta">
@@ -275,85 +272,22 @@ export default function Flujograma() {
 
           {Object.entries(POS).map(([cod, { x, y }]) => {
             const e = porCodigo.get(cod)
-            if (!e) return null
-            const sis = sistemasDe(e.id)
-            const tot = sis.reduce(
-              (t, s) => {
-                const r = resumenSistema.get(s.id)
-                return r ? { n: t.n + r.n, bien: t.bien + r.bien, revisar: t.revisar + r.revisar, parada: t.parada + r.parada } : t
-              },
-              { n: 0, bien: 0, revisar: 0, parada: 0 },
-            )
-            const anchoBarra = W - 32
-            const seg = (n: number) => (tot.n ? (n / tot.n) * anchoBarra : 0)
-            const permitido = puedeVerEtapa(e)
-            const filas = sis.slice(0, 8)
-            return (
-              <g
+            return e ? (
+              <NodoEtapa
                 key={cod}
-                className={`nodo-etapa ${codigoActivo === cod ? 'activo' : ''} ${permitido ? '' : 'bloqueado'}`}
-                transform={`translate(${x},${y})`}
-              >
-                <title>{e.explicacion ?? e.nombre}</title>
-                <rect width={W} height={H} rx="18" className="caja" />
-                <g clipPath="url(#recorte-img)" className="nodo-img" onClick={() => abrir(e)}>
-                  <rect width={W} height={IMG + 16} className={`img-fondo f-${cod}`} />
-                  <g transform="translate(5,10)"><Ilustracion codigo={cod} /></g>
-                </g>
-                {e.estado !== 'activo' && (
-                  <g transform={`translate(${W - 128}, 12)`} className="sello-dev">
-                    <rect width="116" height="26" rx="13" />
-                    <text x="58" y="18">En desarrollo</text>
-                  </g>
-                )}
-                <circle cx="26" cy="26" r="17" className="num-fondo" />
-                <text x="26" y="32" className="num">{e.orden}</text>
-                <g
-                  className="nodo-titulo"
-                  onClick={() => abrir(e)}
-                  onKeyDown={(ev) => (ev.key === 'Enter' || ev.key === ' ') && abrir(e)}
-                  tabIndex={permitido ? 0 : -1}
-                  role="link"
-                  aria-label={`Paso ${e.orden}: ${e.nombre}. ${tot.n} máquinas`}
-                >
-                  <svg x="14" y={IMG + 26} width="26" height="26" viewBox="0 0 24 24" className="ico"><Icono nombre={ICONO_ETAPA[cod] ?? 'pieza'} tam={24} /></svg>
-                  {partir(e.nombre).map((l, i) => (
-                    <text key={i} x="46" y={IMG + 46 + i * 22} className="nombre">{l}</text>
-                  ))}
-                </g>
-                <line x1="14" x2={W - 14} y1={IMG + 84} y2={IMG + 84} className="separador" />
-                {filas.map((s, i) => {
-                  const r = resumenSistema.get(s.id)
-                  return (
-                    <g
-                      key={s.id}
-                      className="fila-sistema"
-                      transform={`translate(14, ${IMG + 104 + i * 21})`}
-                      onClick={() => abrir(e, s.codigo)}
-                    >
-                      <title>{s.explicacion ?? s.nombre}</title>
-                      <rect x="-4" y="-14" width={W - 20} height="20" rx="5" className="fila-fondo" />
-                      <circle cx="5" cy="-4" r="5" fill={r ? COLOR_ESTADO[r.peor] : '#c9d3dc'} />
-                      <text x="16" y="1" className="sis-nombre">{recortar(s.nombre, 21)}</text>
-                      <text x={W - 24} y="1" textAnchor="end" className="sis-num">{r ? `×${r.n}` : '—'}</text>
-                    </g>
-                  )
-                })}
-                <g transform={`translate(16, ${H - 34})`}>
-                  <rect width={anchoBarra} height="9" rx="4.5" className="barra-fondo" />
-                  <rect width={seg(tot.bien)} height="9" rx="4.5" className="b-verde" />
-                  <rect x={seg(tot.bien)} width={seg(tot.revisar)} height="9" className="b-ambar" />
-                  <rect x={seg(tot.bien) + seg(tot.revisar)} width={seg(tot.parada)} height="9" className="b-rojo" />
-                </g>
-                <text x={W / 2} y={H - 10} className="cuenta">
-                  {tot.n} máquinas{tot.parada ? ` · ${tot.parada} paradas` : tot.revisar ? ` · ${tot.revisar} por revisar` : ' · todas bien'}
-                </text>
-              </g>
-            )
+                e={e}
+                x={x}
+                y={y}
+                sis={sistemasDe(e.id)}
+                resumenSistema={resumenSistema}
+                activo={codigoActivo === cod}
+                permitido={puedeVerEtapa(e)}
+                abrir={abrir}
+              />
+            ) : null
           })}
         </svg>
       </div>
-      </>)}
     </>
   )
 }
@@ -372,11 +306,7 @@ function TarjetaTour({
           <span className="familia">Paso {paso + 1} de {total}</span>
           <h2>{etapa.nombre}</h2>
           <p className="grande-txt">{etapa.explicacion}</p>
-          <div className="entra-sale">
-            <span><em>Entra</em>{etapa.entrada}</span>
-            <Icono nombre="flecha" tam={22} />
-            <span><em>Sale</em>{etapa.salida}</span>
-          </div>
+          <EntraSale etapa={etapa} />
         </div>
       </div>
       <div className="modal-acciones">
@@ -418,4 +348,107 @@ function partir(nombre: string): string[] {
   let a = ''
   while (palabras.length && (a + ' ' + palabras[0]).trim().length <= 14) a = (a + ' ' + palabras.shift()).trim()
   return [a, palabras.join(' ')]
+}
+
+type Resumen = { n: number; peor: EstadoActivo; bien: number; revisar: number; parada: number }
+
+function BotonesFlujo({ animar, setAnimar, ajustar, setAjustar, guiado, setGuiado }: {
+  animar: boolean; setAnimar: (v: boolean) => void; ajustar: boolean; setAjustar: (v: boolean) => void; guiado: boolean; setGuiado: (v: boolean) => void
+}) {
+  return (
+    <>
+      <button type="button" className="btn ghost" onClick={() => setAnimar(!animar)} aria-pressed={animar}>
+        <Icono nombre={animar ? 'pausa' : 'play'} tam={18} /> {animar ? 'Pausar movimiento' : 'Ver en movimiento'}
+      </button>
+      <button type="button" className="btn ghost" onClick={() => setAjustar(!ajustar)}>
+        <Icono nombre="lupa" tam={18} /> {ajustar ? 'Ver más grande' : 'Ajustar a la pantalla'}
+      </button>
+      {guiado ? (
+        <button type="button" className="btn grande ghost" onClick={() => setGuiado(false)}>Ver todo el flujo</button>
+      ) : (
+        <button type="button" className="btn grande" onClick={() => setGuiado(true)}>
+          <Icono nombre="flecha" tam={20} /> Recorrer paso a paso
+        </button>
+      )}
+    </>
+  )
+}
+
+/** Una etapa del flujograma: ilustración, nombre, grupos de máquinas con su estado y barra. */
+function NodoEtapa({ e, x, y, sis, resumenSistema, activo, permitido, abrir }: {
+  e: Etapa; x: number; y: number; sis: Sistema[]; resumenSistema: Map<number, Resumen>
+  activo: boolean; permitido: boolean; abrir: (e: Etapa, parte?: string) => void
+}) {
+  const cod = e.codigo
+  const tot = sis.reduce(
+    (t, s) => {
+      const r = resumenSistema.get(s.id)
+      return r ? { n: t.n + r.n, bien: t.bien + r.bien, revisar: t.revisar + r.revisar, parada: t.parada + r.parada } : t
+    },
+    { n: 0, bien: 0, revisar: 0, parada: 0 },
+  )
+  const anchoBarra = W - 32
+  const seg = (n: number) => (tot.n ? (n / tot.n) * anchoBarra : 0)
+  const filas = sis.slice(0, 8)
+  return (
+    <g
+      className={`nodo-etapa ${activo ? 'activo' : ''} ${permitido ? '' : 'bloqueado'}`}
+      transform={`translate(${x},${y})`}
+    >
+      <title>{e.explicacion ?? e.nombre}</title>
+      <rect width={W} height={H} rx="18" className="caja" />
+      <g clipPath="url(#recorte-img)" className="nodo-img" onClick={() => abrir(e)}>
+        <rect width={W} height={IMG + 16} className={`img-fondo f-${cod}`} />
+        <g transform="translate(5,10)"><Ilustracion codigo={cod} /></g>
+      </g>
+      {e.estado !== 'activo' && (
+        <g transform={`translate(${W - 128}, 12)`} className="sello-dev">
+          <rect width="116" height="26" rx="13" />
+          <text x="58" y="18">En desarrollo</text>
+        </g>
+      )}
+      <circle cx="26" cy="26" r="17" className="num-fondo" />
+      <text x="26" y="32" className="num">{e.orden}</text>
+      <g
+        className="nodo-titulo"
+        onClick={() => abrir(e)}
+        onKeyDown={(ev) => (ev.key === 'Enter' || ev.key === ' ') && abrir(e)}
+        tabIndex={permitido ? 0 : -1}
+        role="link"
+        aria-label={`Paso ${e.orden}: ${e.nombre}. ${tot.n} máquinas`}
+      >
+        <svg x="14" y={IMG + 26} width="26" height="26" viewBox="0 0 24 24" className="ico"><Icono nombre={ICONO_ETAPA[cod] ?? 'pieza'} tam={24} /></svg>
+        {partir(e.nombre).map((l, i) => (
+          <text key={l} x="46" y={IMG + 46 + i * 22} className="nombre">{l}</text>
+        ))}
+      </g>
+      <line x1="14" x2={W - 14} y1={IMG + 84} y2={IMG + 84} className="separador" />
+      {filas.map((s, i) => {
+        const r = resumenSistema.get(s.id)
+        return (
+          <g
+            key={s.id}
+            className="fila-sistema"
+            transform={`translate(14, ${IMG + 104 + i * 21})`}
+            onClick={() => abrir(e, s.codigo)}
+          >
+            <title>{s.explicacion ?? s.nombre}</title>
+            <rect x="-4" y="-14" width={W - 20} height="20" rx="5" className="fila-fondo" />
+            <circle cx="5" cy="-4" r="5" fill={r ? COLOR_ESTADO[r.peor] : '#c9d3dc'} />
+            <text x="16" y="1" className="sis-nombre">{recortar(s.nombre, 21)}</text>
+            <text x={W - 24} y="1" textAnchor="end" className="sis-num">{r ? `×${r.n}` : '—'}</text>
+          </g>
+        )
+      })}
+      <g transform={`translate(16, ${H - 34})`}>
+        <rect width={anchoBarra} height="9" rx="4.5" className="barra-fondo" />
+        <rect width={seg(tot.bien)} height="9" rx="4.5" className="b-verde" />
+        <rect x={seg(tot.bien)} width={seg(tot.revisar)} height="9" className="b-ambar" />
+        <rect x={seg(tot.bien) + seg(tot.revisar)} width={seg(tot.parada)} height="9" className="b-rojo" />
+      </g>
+      <text x={W / 2} y={H - 10} className="cuenta">
+        {tot.n} máquinas{tot.parada ? ` · ${tot.parada} paradas` : tot.revisar ? ` · ${tot.revisar} por revisar` : ' · todas bien'}
+      </text>
+    </g>
+  )
 }

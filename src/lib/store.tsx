@@ -54,23 +54,25 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
   }, [cargarPerfil])
 
   // 2) Con un rol asignado, cargar lo que le toca ver (una sola vez por usuario/rol/área)
-  const llaveCarga = perfil?.rol ? `${perfil.user_id}|${perfil.rol}|${perfil.etapa_id ?? ''}` : null
+  const uid = perfil?.user_id
+  const rol = perfil?.rol
+  const etapaId = perfil?.etapa_id
   useEffect(() => {
-    if (!perfil?.rol) return
+    if (!uid || !rol) return
     setCargando(true)
     setError(null)
     cargarCatalogo()
       .then((c) => {
-        if (modoDemo && perfil.rol === 'delegado') {
+        if (modoDemo && rol === 'delegado') {
           // en demo se imita la seguridad de la base de datos: el delegado solo ve su área
-          const sis = new Set(c.sistemas.filter((s) => s.etapa_id === perfil.etapa_id).map((s) => s.id))
+          const sis = new Set(c.sistemas.filter((s) => s.etapa_id === etapaId).map((s) => s.id))
           c = { ...c, activos: c.activos.filter((a) => sis.has(a.sistema_id)) }
         }
         setCat(c)
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setCargando(false))
-  }, [llaveCarga])
+  }, [uid, rol, etapaId])
 
   const ingresarDemo = useCallback(
     async (userId: string) => {
