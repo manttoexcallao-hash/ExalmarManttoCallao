@@ -847,6 +847,31 @@ insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,plac
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 900187,31288,null,'equipo','Bomba','BOMBA M ETAP. N°6',null,null,null,null,null,null,null,null,null,null,'Tomado del diagrama de bloques (celda F67C49)',null,null,null,'Ficha técnica pendiente (solo figura en el diagrama de bloques)',id from sistemas where codigo='BOMCA' on conflict (inv_id) do nothing;
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 900188,30195,null,'equipo','Caldero','CALDERO N°06',null,null,null,null,null,null,null,null,null,null,'Tomado del diagrama de bloques (celda F67C51)',null,null,null,'Ficha técnica pendiente (solo figura en el diagrama de bloques)',id from sistemas where codigo='CALDR' on conflict (inv_id) do nothing;
 
+-- ---------- 2b. DATOS TÉCNICOS DE CATÁLOGO ----------
+-- Equipos con marca y modelo exactos: se completó el dato técnico con la ficha del fabricante.
+-- Solo se llena si sigue vacío (no pisa lo que Exalmar registre). Confirmar con la placa del equipo.
+update activos set dato_tecnico = 'Torque máx. 2 198 N·m (placas orgánicas) / 2 748 N·m (sinterizadas)', valor = 2198, unidad_medida = 'N·m', tipo_dato = 'Torque',
+       pendientes = replace(pendientes, 'Sin dato técnico (potencia/capacidad)', 'Dato técnico tomado del catálogo del fabricante: confirmar con la placa')
+ where inv_id = 6164 and dato_tecnico is null;  -- Twin Disc SP214P
+update activos set dato_tecnico = '5 HP · 2 etapas · tanque 60 gal · 175 psi máx.', valor = 5, unidad_medida = 'HP', tipo_dato = 'Potencia', potencia_kw = coalesce(potencia_kw, 3.73),
+       pendientes = replace(pendientes, 'Sin dato técnico (potencia/capacidad)', 'Dato técnico tomado del catálogo del fabricante: confirmar con la placa')
+ where inv_id = 6210 and dato_tecnico is null;  -- Ingersoll Rand 2340L5-V
+update activos set dato_tecnico = '3 HP · 1 etapa · tanque 60 gal · 135 psi máx. · 11.3 cfm a 90 psi', valor = 3, unidad_medida = 'HP', tipo_dato = 'Potencia', potencia_kw = coalesce(potencia_kw, 2.24),
+       pendientes = replace(pendientes, 'Sin dato técnico (potencia/capacidad)', 'Dato técnico tomado del catálogo del fabricante: confirmar con la placa')
+ where inv_id = 6170 and dato_tecnico is null;  -- Ingersoll Rand SS3L3
+update activos set dato_tecnico = 'Motor 225 SP/4: 37 kW (50 HP) · 1 485 rpm · 4 polos', valor = 37, unidad_medida = 'kW', tipo_dato = 'Potencia', potencia_kw = coalesce(potencia_kw, 37),
+       pendientes = replace(pendientes, 'Sin dato técnico (potencia/capacidad)', 'Dato técnico tomado del catálogo del fabricante: confirmar con la placa')
+ where inv_id = 104 and dato_tecnico is null;  -- NORD 225 SP/4
+update activos set dato_tecnico = 'Radio VHF marina fija 25 W · DSC clase D (Standard Horizon Eclipse GX1400)', valor = 25, unidad_medida = 'W', tipo_dato = 'Potencia',
+       pendientes = replace(pendientes, 'Sin dato técnico (potencia/capacidad)', 'Dato técnico tomado del catálogo del fabricante: confirmar con la placa')
+ where inv_id = 635 and dato_tecnico is null;  -- Standard Horizon GX1400
+update activos set dato_tecnico = 'Impresora de tickets Epson TM-U220 (código M188A) · matricial de impacto · 24 VDC · ~31 W', valor = 31, unidad_medida = 'W', tipo_dato = 'Potencia',
+       pendientes = replace(pendientes, 'Sin dato técnico (potencia/capacidad)', 'Dato técnico tomado del catálogo del fabricante: confirmar con la placa')
+ where inv_id = 3314 and dato_tecnico is null;  -- Epson TM-U220
+update activos set dato_tecnico = 'Impresora de tickets Epson TM-U220 (código M188A) · matricial de impacto · 24 VDC · ~31 W', valor = 31, unidad_medida = 'W', tipo_dato = 'Potencia',
+       pendientes = replace(pendientes, 'Sin dato técnico (potencia/capacidad)', 'Dato técnico tomado del catálogo del fabricante: confirmar con la placa')
+ where inv_id = 3315 and dato_tecnico is null;  -- Epson TM-U220
+
 -- ---------- 3. CUENTAS CON ROL INICIAL (jefe y encargados) ----------
 -- Si esas cuentas ya existen, se les asigna su rol y área; si se crean después, lo reciben solas.
 update perfiles p set rol = r.rol,
