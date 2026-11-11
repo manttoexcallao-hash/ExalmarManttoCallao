@@ -257,14 +257,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .separador { stroke: #e3e9ef; stroke-width: 2; }
 .fila-fondo { fill: transparent; }
 .fila-sistema:hover .fila-fondo { fill: #eef4f8; }
-.sis-nombre { font-size: 15px; fill: #33424f; font-weight: 600; }
+.sis-nombre { font-size: 14px; fill: #33424f; font-weight: 600; }
 .sis-num { font-size: 16px; fill: var(--muted); font-weight: 800; }
 .nodo-etapa .cuenta { font-size: 15px; fill: var(--muted); text-anchor: middle; font-weight: 700; }
 .barra-fondo { fill: #e6ecf1; } .b-verde { fill: var(--verde); } .b-ambar { fill: var(--ambar); } .b-rojo { fill: var(--rojo); }
 .producto rect { stroke-width: 3; }
 .producto .prod-pescado { fill: #e3eef8; stroke: #1d5280; } .producto .prod-aceite { fill: #fbefd6; stroke: #8a5a00; }
 .producto svg { color: var(--navy); }
-.prod-texto { font-size: 22px; font-weight: 800; fill: var(--navy); } .prod-sub { font-size: 16px; fill: var(--muted); }
+.prod-texto { font-size: 21px; font-weight: 800; fill: var(--navy); } .prod-sub { font-size: 16px; fill: var(--muted); }
 .flujo-svg.guiado .nodo-etapa:not(.activo), .flujo-svg.guiado .flecha, .flujo-svg.guiado .producto { opacity: .22; }
 .flujo-svg.guiado .nodo-etapa.activo .caja { stroke: var(--teal); stroke-width: 6; filter: drop-shadow(0 0 16px rgba(31,154,161,.6)); }
 .tour-cuerpo { display: flex; gap: 1.2rem; align-items: center; }

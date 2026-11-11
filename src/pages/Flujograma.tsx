@@ -44,6 +44,7 @@ type Tipo = 'pescado' | 'liquido' | 'aceite' | 'agua' | 'vapor'
 interface Flecha { d: string; tipo: Tipo; texto?: string; tx?: number; ty?: number; ancla?: 'start' | 'middle' | 'end' }
 
 const cx = (c: string) => POS[c].x + W / 2
+const ACEITE_X = COL(5) - 10 // donde empieza la etiqueta "Aceite de pescado"
 const yFlecha = (c: string) => POS[c].y + 150 // altura del título: ahí se conectan las flechas horizontales
 const der = (c: string) => POS[c].x + W
 const izq = (c: string) => POS[c].x
@@ -64,11 +65,11 @@ const FLECHAS: Flecha[] = [
   paso('MOLIE', 'ENSAQ', 'molida'),
   { d: `M${cx('ENSAQ')},${aba('ENSAQ')} V600`, tipo: 'pescado' },
   // 2. líquido → aceite
-  { d: `M${cx('PRENS')},${aba('PRENS')} V${arr('ACEIT')}`, tipo: 'liquido', texto: 'licor (líquido)', tx: cx('PRENS') + 10, ty: 660 },
-  { d: `M${der('ACEIT')},${yFlecha('ACEIT') + 30} H${izq('EVAPO')}`, tipo: 'liquido', texto: 'agua de cola', tx: (der('ACEIT') + izq('EVAPO')) / 2, ty: yFlecha('ACEIT') + 58, ancla: 'middle' },
+  { d: `M${cx('PRENS')},${aba('PRENS')} V${arr('ACEIT')}`, tipo: 'liquido', texto: 'licor\n(líquido)', tx: cx('PRENS') - 14, ty: 640, ancla: 'end' },
+  { d: `M${der('ACEIT')},${yFlecha('ACEIT') + 30} H${izq('EVAPO')}`, tipo: 'liquido', texto: 'agua\nde cola', tx: (der('ACEIT') + izq('EVAPO')) / 2, ty: yFlecha('ACEIT') + 62, ancla: 'middle' },
   { d: `M${cx('EVAPO') + 40},${arr('EVAPO')} V${aba('SECAD')}`, tipo: 'liquido', texto: 'concentrado', tx: cx('EVAPO') + 50, ty: 660 },
   { d: `M${der('ACEIT') - 40},${arr('ACEIT')} V600 H${izq('SECAD') + 40} V${aba('SECAD')}`, tipo: 'liquido', texto: 'sólidos', tx: (der('ACEIT') + izq('SECAD')) / 2, ty: 590, ancla: 'middle' },
-  { d: `M${cx('ACEIT')},${aba('ACEIT')} V1145 H${COL(5) - 20} V998 H${COL(5)}`, tipo: 'aceite', texto: 'aceite de pescado', tx: COL(4) + W / 2, ty: 1136, ancla: 'middle' },
+  { d: `M${cx('ACEIT')},${aba('ACEIT')} V1145 H${ACEITE_X - 30} V998 H${ACEITE_X}`, tipo: 'aceite', texto: 'aceite de pescado', tx: cx('EVAPO') - 55, ty: 1136, ancla: 'middle' },
   // 3. agua usada → PAMA
   { d: `M${izq('DESCA') + 50},${aba('DESCA')} V${yFlecha('PAMA')} H${izq('PAMA')}`, tipo: 'agua', texto: 'agua de bombeo', tx: izq('DESCA') + 60, ty: 900 },
   { d: `M${cx('RECEP')},${aba('RECEP')} V${arr('PAMA')}`, tipo: 'agua', texto: 'agua con sangre y grasa', tx: cx('RECEP') + 10, ty: 900 },
@@ -80,9 +81,12 @@ const FLECHAS: Flecha[] = [
   { d: `M${cx('SECAD')},45 V${arr('SECAD')}`, tipo: 'vapor' },
 ]
 
+/** Ancho de la etiqueta de un producto según su texto (con margen para el ícono). */
+const anchoProducto = (texto: string) => Math.max(270, Math.round(texto.length * 14.5) + 100)
+
 const PRODUCTOS: { x: number; y: number; w: number; texto: string; sub: string; icono: NombreIcono; tipo: Tipo }[] = [
-  { x: COL(6) - 10, y: 600, w: W + 20, texto: 'Sacos de harina', sub: 'listos para vender', icono: 'saco', tipo: 'pescado' },
-  { x: COL(5), y: 960, w: W, texto: 'Aceite de pescado', sub: 'listo para vender', icono: 'gota', tipo: 'aceite' },
+  { x: COL(6) + W / 2 - anchoProducto('Sacos de harina') / 2, y: 600, w: anchoProducto('Sacos de harina'), texto: 'Sacos de harina', sub: 'listos para vender', icono: 'saco', tipo: 'pescado' },
+  { x: ACEITE_X, y: 960, w: anchoProducto('Aceite de pescado'), texto: 'Aceite de pescado', sub: 'listo para vender', icono: 'gota', tipo: 'aceite' },
 ]
 
 const TRAZO: Record<Tipo, { color: string; ancho: number; guion?: string; nombre: string }> = {
@@ -248,7 +252,11 @@ function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
           {FLECHAS.map((f) => (
             <g key={f.d} className="flecha">
               <path d={f.d} fill="none" stroke={TRAZO[f.tipo].color} strokeWidth={TRAZO[f.tipo].ancho} strokeDasharray={TRAZO[f.tipo].guion} strokeLinejoin="round" markerEnd={`url(#punta-${f.tipo})`} />
-              {f.texto && <text x={f.tx} y={f.ty} textAnchor={f.ancla ?? 'start'} className={`flecha-texto t-${f.tipo}`}>{f.texto}</text>}
+              {f.texto && (
+                <text x={f.tx} y={f.ty} textAnchor={f.ancla ?? 'start'} className={`flecha-texto t-${f.tipo}`}>
+                  {f.texto.split('\n').map((linea, n) => <tspan key={linea} x={f.tx} dy={n ? 22 : 0}>{linea}</tspan>)}
+                </text>
+              )}
             </g>
           ))}
           {animar && FLECHAS.map((f) => <Particulas key={`p-${f.d}`} d={f.d} tipo={f.tipo} />)}
@@ -435,7 +443,7 @@ function NodoEtapa({ e, x, y, sis, resumenSistema, activo, permitido, abrir }: {
             <title>{s.explicacion ?? s.nombre}</title>
             <rect x="-4" y="-14" width={W - 20} height="20" rx="5" className="fila-fondo" />
             <circle cx="5" cy="-4" r="5" fill={r ? COLOR_ESTADO[r.peor] : '#c9d3dc'} />
-            <text x="16" y="1" className="sis-nombre">{recortar(s.nombre, 21)}</text>
+            <text x="16" y="1" className="sis-nombre">{recortar(s.nombre, 23)}</text>
             <text x={W - 24} y="1" textAnchor="end" className="sis-num">{r ? `×${r.n}` : '—'}</text>
           </g>
         )
