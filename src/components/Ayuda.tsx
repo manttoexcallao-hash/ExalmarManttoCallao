@@ -13,9 +13,9 @@ export default function Ayuda({ onCerrar }: { onCerrar: () => void }) {
 
   const pasos: [NombreIcono, string, string][] = esTrabajador
     ? [
-        ['casa', 'Elige el área', 'Toca la foto del área donde está la máquina: Descarga o Recepción.'],
-        ['engranaje', 'Toca la máquina', 'Búscala por su nombre o por su grupo (pozas, tolvas, desaguadores…).'],
-        ['micro', 'Cuenta qué pasó', 'Marca lo que notaste o graba una nota de voz: no hace falta escribir.'],
+        ['casa', 'Elige el área', 'Toca la foto del área donde está el problema: Descarga o Recepción.'],
+        ['micro', 'Cuenta qué pasó', 'Graba una nota de voz o marca lo que notaste: no hace falta escribir.'],
+        ['engranaje', 'La máquina es opcional', 'Si sabes cuál es, elígela de la lista; si no, envía igual.'],
         ['historial', 'Sigue tu reporte', 'En "Mis reportes" ves si ya lo están atendiendo o si ya se resolvió.'],
       ]
     : esJefe

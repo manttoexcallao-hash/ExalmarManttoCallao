@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icono from '../components/Icono'
 import TarjetaFalla from '../components/TarjetaFalla'
@@ -17,25 +17,20 @@ export default function Reportes() {
 
 /** Bandeja del jefe y de los encargados: nuevos, en atención y resueltos. */
 function Bandeja() {
-  const { activosPlanta, etapaDeActivo, etapas, esJefe, miEtapa } = useCatalogo()
-  const { fallas, error, cambiar } = useFallas({ refrescarCada: 30000 })
+  const { etapas, esJefe, miEtapa } = useCatalogo()
+  const { fallas, error, cambiar, activoDe, etapaDe } = useFallas({ refrescarCada: 30000 })
   const [pestana, setPestana] = useState<EstadoFalla>('abierta')
   const [area, setArea] = useState<number | ''>('')
   const [busca, setBusca] = useState('')
   const [soloParadas, setSoloParadas] = useState(false)
 
-  const porId = useMemo(() => new Map(activosPlanta.map((a) => [a.id, a])), [activosPlanta])
-  const visibles = useMemo(
-    () =>
-      (fallas ?? []).filter((f) => {
-        const a = porId.get(f.activo_id)
-        if (!a) return false
-        if (area && etapaDeActivo(a)?.id !== area) return false
-        if (soloParadas && !f.maquina_parada) return false
-        return !busca.trim() || coincide(`${a.descripcion} ${a.familia} ${f.sintoma} ${f.detalle ?? ''} ${f.reportado_por ?? ''}`, busca)
-      }),
-    [fallas, porId, area, soloParadas, busca, etapaDeActivo],
-  )
+  const visibles = (fallas ?? []).filter((f) => {
+    const a = activoDe(f)
+    const e = etapaDe(f)
+    if (area && e?.id !== area) return false
+    if (soloParadas && !f.maquina_parada) return false
+    return !busca.trim() || coincide(`${a?.descripcion ?? ''} ${a?.familia ?? ''} ${e?.nombre ?? ''} ${f.sintoma} ${f.detalle ?? ''} ${f.reportado_por ?? ''}`, busca)
+  })
 
   const cuenta = (e: EstadoFalla) => visibles.filter((f) => f.estado === e).length
   const lista = visibles
@@ -104,10 +99,9 @@ function Bandeja() {
         </p>
       ) : (
         <ul className="lista-fallas">
-          {lista.map((f) => {
-            const a = porId.get(f.activo_id)!
-            return <TarjetaFalla key={f.id} f={f} activo={a} etapa={etapaDeActivo(a)} puedeGestionar onCambiar={cambiar} />
-          })}
+          {lista.map((f) => (
+            <TarjetaFalla key={f.id} f={f} activo={activoDe(f)} etapa={etapaDe(f)} puedeGestionar onCambiar={cambiar} />
+          ))}
         </ul>
       )}
       {modoDemo && <p className="muted nota">Versión de prueba: los reportes se guardan solo en este navegador.</p>}
@@ -117,11 +111,8 @@ function Bandeja() {
 
 /** Lo que reportó el trabajador interno y cómo va cada reporte. */
 function MisReportes() {
-  const { activosPlanta, etapaDeActivo, perfil } = useCatalogo()
-  const { fallas, error } = useFallas({ refrescarCada: 30000 })
-  const porId = useMemo(() => new Map(activosPlanta.map((a) => [a.id, a])), [activosPlanta])
-  // en Supabase la base de datos ya devuelve solo los suyos; en la demo se filtra aquí
-  const mias = (fallas ?? []).filter((f) => porId.has(f.activo_id) && (!modoDemo || f.created_by === perfil?.user_id))
+  const { fallas, error, activoDe, etapaDe } = useFallas({ refrescarCada: 30000 })
+  const mias = fallas ?? []
 
   return (
     <>
@@ -139,10 +130,9 @@ function MisReportes() {
         <p className="vacio"><Icono nombre="check" tam={22} /> Todavía no has reportado nada.</p>
       ) : (
         <ul className="lista-fallas">
-          {mias.map((f) => {
-            const a = porId.get(f.activo_id)!
-            return <TarjetaFalla key={f.id} f={f} activo={a} etapa={etapaDeActivo(a)} />
-          })}
+          {mias.map((f) => (
+            <TarjetaFalla key={f.id} f={f} activo={activoDe(f)} etapa={etapaDe(f)} />
+          ))}
         </ul>
       )}
     </>

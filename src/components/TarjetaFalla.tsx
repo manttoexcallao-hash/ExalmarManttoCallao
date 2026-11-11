@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import Icono from './Icono'
 import { BotonDictar, NotaGuardada } from './Voz'
 import type { CambioFalla } from '../lib/data'
-import { duracion, enlaceWhatsapp, ESTADOS_FALLA, fechaCorta, haceCuanto, iconoFamilia, subtitulo, titulo } from '../lib/util'
+import { duracion, enlaceWhatsapp, ESTADOS_FALLA, fechaCorta, haceCuanto, ICONO_ETAPA, iconoFamilia, subtitulo, titulo } from '../lib/util'
 import type { Activo, Etapa, Falla } from '../lib/types'
 
 /** Un reporte con su nota de voz, quién lo hizo y en qué va (reportado → atendiendo → resuelto). */
@@ -47,6 +47,14 @@ export default function TarjetaFalla({
               <small>{[subtitulo(activo), etapa?.nombre].filter(Boolean).join(' · ')}</small>
             </span>
           </Link>
+        ) : conMaquina && etapa ? (
+          <span className="tf-maquina">
+            <Icono nombre={ICONO_ETAPA[etapa.codigo] ?? 'pieza'} tam={26} />
+            <span>
+              <b>{etapa.nombre}</b>
+              <small>Máquina no indicada · en el área en general</small>
+            </span>
+          </span>
         ) : (
           <span className="muted">{fechaCorta(f.fecha)}</span>
         )}

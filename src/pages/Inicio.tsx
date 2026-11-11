@@ -47,7 +47,7 @@ function PanelJefe() {
     const hace30 = Date.now() - 30 * 864e5
     const f30 = fallas.filter((f) => new Date(f.fecha).getTime() > hace30)
     const vecesPorActivo = new Map<number, number>()
-    f30.forEach((f) => vecesPorActivo.set(f.activo_id, (vecesPorActivo.get(f.activo_id) ?? 0) + 1))
+    f30.forEach((f) => f.activo_id != null && vecesPorActivo.set(f.activo_id, (vecesPorActivo.get(f.activo_id) ?? 0) + 1))
     const porId = new Map(activos.map((a) => [a.id, a]))
     const top = [...vecesPorActivo.entries()]
       .sort((a, b) => b[1] - a[1])

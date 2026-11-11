@@ -10,7 +10,7 @@ begin;
 -- Exalmar · Planta Callao · Gestión de activos de mantenimiento
 -- Jerarquía compatible con Quant / SAP: Etapa (área) > Sistema > Equipo > Ítem mantenible
 -- Roles: JEFE (admin) ve y edita todo · ENCARGADO DE ÁREA (delegado) ve, atiende y reporta en su área
---        · TRABAJADOR INTERNO (trabajador) solo reporta fallas, eligiendo el área y la máquina.
+--        · TRABAJADOR INTERNO (trabajador) solo reporta fallas: elige el área y, si quiere, la máquina.
 
 -- =====================================================================
 -- 1. TABLAS
@@ -92,7 +92,8 @@ create unique index if not exists perfiles_celular_uidx on perfiles(celular) whe
 
 create table if not exists fallas (
   id              bigint generated always as identity primary key,
-  activo_id       bigint not null references activos(id) on delete cascade,
+  etapa_id        bigint references etapas(id) on delete cascade,   -- área del reporte (obligatoria)
+  activo_id       bigint references activos(id) on delete cascade,  -- máquina (opcional)
   fecha           timestamptz not null default now(),
   sintoma         text not null,
   causa_raiz      text,
@@ -118,6 +119,14 @@ alter table fallas add column if not exists resuelto_por      text;
 alter table fallas add column if not exists resuelto_en       timestamptz;
 alter table fallas drop constraint if exists fallas_estado_check;
 alter table fallas add constraint fallas_estado_check check (estado in ('abierta','en_atencion','resuelta'));
+-- El reporte basta con el área; la máquina es opcional
+alter table fallas add column if not exists etapa_id bigint references etapas(id) on delete cascade;
+alter table fallas alter column activo_id drop not null;
+update fallas f set etapa_id = s.etapa_id
+  from activos a join sistemas s on s.id = a.sistema_id
+ where a.id = f.activo_id and f.etapa_id is null;
+alter table fallas alter column etapa_id set not null;
+create index if not exists fallas_etapa_idx on fallas(etapa_id);
 create index if not exists fallas_fecha_idx on fallas(fecha desc);
 create index if not exists fallas_estado_idx on fallas(estado);
 create index if not exists fallas_activo_idx on fallas(activo_id);
@@ -190,12 +199,31 @@ language sql stable security definer set search_path = '' as $$
   )
 $$;
 
+-- ¿Puedo ver y atender los reportes de esta área? Jefe: todas. Encargado: la suya.
+create or replace function privado.area_es_mia(p_etapa bigint) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.perfiles p
+    where p.user_id = (select auth.uid())
+      and (p.rol = 'admin' or (p.rol = 'delegado' and p.etapa_id = p_etapa))
+  )
+$$;
+
+create or replace function privado.etapa_habilitada(p_etapa bigint) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.etapas where id = p_etapa and estado = 'activo')
+$$;
+
 revoke all on function privado.rol_actual() from public, anon;
 revoke all on function privado.etapa_actual() from public, anon;
 revoke all on function privado.activo_en_mi_area(bigint) from public, anon;
 grant execute on function privado.rol_actual() to authenticated;
 grant execute on function privado.etapa_actual() to authenticated;
 grant execute on function privado.activo_en_mi_area(bigint) to authenticated;
+revoke all on function privado.area_es_mia(bigint) from public, anon;
+grant execute on function privado.area_es_mia(bigint) to authenticated;
+revoke all on function privado.etapa_habilitada(bigint) from public, anon;
+grant execute on function privado.etapa_habilitada(bigint) to authenticated;
 revoke all on function privado.activo_habilitado(bigint) from public, anon;
 grant execute on function privado.activo_habilitado(bigint) to authenticated;
 
@@ -245,8 +273,9 @@ begin
   if v_rol = 'delegado' and v_etapa is null then v_rol := 'trabajador'; end if;
   insert into public.perfiles (user_id, email, nombre, celular, rol, etapa_id)
   values (
-    new.id, new.email,
-    coalesce(nullif(trim(new.raw_user_meta_data->>'nombre'), ''), v_ini.nombre, split_part(new.email, '@', 1)),
+    -- quien se registra sin correo recibe uno interno (<celular>@celular.exalmar-mantenimiento.app) que no se muestra
+    new.id, case when new.email like '%@celular.exalmar-mantenimiento.app' then null else new.email end,
+    coalesce(nullif(trim(new.raw_user_meta_data->>'nombre'), ''), v_ini.nombre, v_cel, split_part(new.email, '@', 1)),
     v_cel, v_rol, case when v_rol = 'delegado' then v_etapa end
   )
   on conflict (user_id) do nothing;
@@ -260,7 +289,8 @@ create trigger al_crear_usuario after insert on auth.users for each row execute 
 -- contraseña de siempre. Solo devuelve el correo si el número existe (no lista usuarios).
 create or replace function public.correo_de_celular(p_celular text) returns text
 language sql stable security definer set search_path = '' as $$
-  select email from public.perfiles where celular = privado.normalizar_celular(p_celular) limit 1
+  select u.email from public.perfiles p join auth.users u on u.id = p.user_id
+   where p.celular = privado.normalizar_celular(p_celular) limit 1
 $$;
 revoke all on function public.correo_de_celular(text) from public;
 grant execute on function public.correo_de_celular(text) to anon, authenticated;
@@ -270,6 +300,15 @@ create or replace function privado.falla_completar() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_p public.perfiles%rowtype;
 begin
+  -- si eligió máquina, el área sale de la máquina
+  if new.activo_id is not null then
+    select s.etapa_id into new.etapa_id
+      from public.activos a join public.sistemas s on s.id = a.sistema_id
+     where a.id = new.activo_id;
+  end if;
+  if new.etapa_id is null then
+    raise exception 'Elige el área del reporte';
+  end if;
   select * into v_p from public.perfiles where user_id = (select auth.uid());
   if found then
     new.reportado_por     := coalesce(v_p.nombre, v_p.email);
@@ -315,6 +354,7 @@ create or replace function privado.falla_semaforo() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_activo bigint := coalesce(new.activo_id, old.activo_id);
 begin
+  if v_activo is null then return null; end if;  -- reporte solo con área: no cambia ningún semáforo
   update public.activos set estado = case
       when exists (select 1 from public.fallas where activo_id = v_activo and estado <> 'resuelta' and maquina_parada) then 'fuera_de_servicio'
       when exists (select 1 from public.fallas where activo_id = v_activo and estado <> 'resuelta') then 'observado'
@@ -382,18 +422,19 @@ create policy "ver documentos" on documentos for select to authenticated
          or (activo_id is not null and (select privado.activo_en_mi_area(activo_id)))
          or (etapa_id is not null and etapa_id = (select privado.etapa_actual())));
 
--- fallas: el jefe ve todas; el encargado las de su área; el trabajador las que él reportó.
--- Reporta: el encargado en su área y el trabajador en cualquier etapa habilitada.
--- Atienden y resuelven: el jefe y el encargado del área. Solo el jefe borra.
+-- fallas (se controlan por área): el jefe ve todas; el encargado las de su área; el trabajador
+-- las que él reportó. Reportan: jefe y trabajador en cualquier área habilitada, el encargado en
+-- la suya. Atienden y resuelven: el jefe y el encargado del área. Solo el jefe borra.
 create policy "ver fallas" on fallas for select to authenticated
-  using ((select privado.activo_en_mi_area(activo_id)) or created_by = (select auth.uid()));
+  using ((select privado.area_es_mia(etapa_id)) or created_by = (select auth.uid()));
 create policy "reportar falla" on fallas for insert to authenticated
   with check (created_by = (select auth.uid())
-              and ((select privado.activo_en_mi_area(activo_id))
-                   or ((select privado.rol_actual()) = 'trabajador' and privado.activo_habilitado(activo_id))));
+              and privado.etapa_habilitada(etapa_id)
+              and ((select privado.rol_actual()) in ('admin', 'trabajador')
+                   or ((select privado.rol_actual()) = 'delegado' and etapa_id = (select privado.etapa_actual()))));
 create policy "atender o resolver" on fallas for update to authenticated
-  using ((select privado.activo_en_mi_area(activo_id)))
-  with check ((select privado.activo_en_mi_area(activo_id)));
+  using ((select privado.area_es_mia(etapa_id)))
+  with check ((select privado.area_es_mia(etapa_id)));
 create policy "jefe borra fallas" on fallas for delete to authenticated
   using ((select privado.rol_actual()) = 'admin');
 
@@ -818,9 +859,10 @@ commit;
 -- ---------- NOTAS ----------
 -- * jefe@exalmar.com entra como JEFE; recepcion@ y descarga@exalmar.com como ENCARGADOS de su área.
 --   Para otro jefe, agrega su correo en privado.roles_iniciales o cámbialo desde la app (Equipo).
--- * Quien crea su cuenta desde la app (nombre, celular, correo) entra como TRABAJADOR INTERNO.
--- * Para que el registro sea inmediato: Authentication > Sign In / Providers > Email >
---   desactiva 'Confirm email'.
+-- * Quien crea su cuenta desde la app (nombre y celular; el correo es opcional) entra como
+--   TRABAJADOR INTERNO al instante.
+-- * UNA SOLA VEZ, para que nadie tenga que confirmar su correo:
+--   Authentication > Sign In / Providers > Email > desactiva 'Confirm email' > Save.
 
 -- Verificación: debe devolver 11 etapas, 44 sistemas, 315 activos y el bucket de voz.
 select (select count(*) from etapas) as etapas, (select count(*) from sistemas) as sistemas, (select count(*) from activos) as activos,

@@ -13,37 +13,38 @@ const RANGOS: [Rango, string][] = [['7', '7 días'], ['30', '30 días'], ['90', 
 
 /** Histórico de fallas: filtros, gráficos simples, línea de tiempo y descarga para Excel. */
 export default function Historial() {
-  const { activosPlanta, etapaDeActivo, sistema, etapas, esJefe, miEtapa } = useCatalogo()
-  const { fallas, error, cambiar } = useFallas()
+  const { sistema, etapas, esJefe, miEtapa } = useCatalogo()
+  const { fallas, error, cambiar, activoDe, etapaDe } = useFallas()
   const [rango, setRango] = useState<Rango>('90')
   const [area, setArea] = useState<number | ''>('')
   const [estado, setEstado] = useState<EstadoFalla | ''>('')
   const [busca, setBusca] = useState('')
   const [abierto, setAbierto] = useState<number | null>(null)
 
-  const porId = useMemo(() => new Map(activosPlanta.map((a) => [a.id, a])), [activosPlanta])
 
   const lista = useMemo(() => {
     const desde = rango === 'todo' ? 0 : Date.now() - Number(rango) * 864e5
     const q = busca.trim()
     return (fallas ?? []).filter((f) => {
-      const a = porId.get(f.activo_id)
-      if (!a || new Date(f.fecha).getTime() < desde) return false
-      if (area && etapaDeActivo(a)?.id !== area) return false
+      const a = activoDe(f)
+      const e = etapaDe(f)
+      if (new Date(f.fecha).getTime() < desde) return false
+      if (area && e?.id !== area) return false
       if (estado && f.estado !== estado) return false
-      return !q || coincide(`${a.descripcion} ${a.familia} ${f.sintoma} ${f.detalle ?? ''} ${f.solucion ?? ''} ${f.reportado_por ?? ''}`, q)
+      return !q || coincide(`${a?.descripcion ?? ''} ${a?.familia ?? ''} ${e?.nombre ?? ''} ${f.sintoma} ${f.detalle ?? ''} ${f.solucion ?? ''} ${f.reportado_por ?? ''}`, q)
     })
-  }, [fallas, porId, rango, area, estado, busca, etapaDeActivo])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fallas, rango, area, estado, busca])
 
-  const r = useMemo(() => resumir(lista, porId, rango), [lista, porId, rango])
+  const r = useMemo(() => resumir(lista, activoDe, rango), [lista, activoDe, rango])
 
   function descargar() {
     const filas = [
       ['Fecha', 'Área', 'Grupo', 'Máquina', 'Detalle máquina', 'Qué pasó', 'Comentario', 'Nota de voz', 'Se paró', 'Horas parada', 'Estado', 'Reportó', 'Celular', 'Atendió', 'Resolvió', 'Fecha resuelto', 'Solución', 'Causa'],
       ...lista.map((f) => {
-        const a = porId.get(f.activo_id)!
+        const a = activoDe(f)
         return [
-          new Date(f.fecha).toLocaleString('es-PE'), etapaDeActivo(a)?.nombre ?? '', sistema(a.sistema_id)?.nombre ?? '', titulo(a), subtitulo(a) ?? '',
+          new Date(f.fecha).toLocaleString('es-PE'), etapaDe(f)?.nombre ?? '', a ? sistema(a.sistema_id)?.nombre ?? '' : '', a ? titulo(a) : 'No indicada', a ? subtitulo(a) ?? '' : '',
           f.sintoma, f.detalle ?? '', f.audio_path ? 'Sí' : 'No', f.maquina_parada ? 'Sí' : 'No', f.horas_parada ?? '', ESTADOS_FALLA[f.estado].corto,
           f.reportado_por ?? '', f.reportado_celular ?? '', f.atendido_por ?? '', f.resuelto_por ?? '',
           f.resuelto_en ? new Date(f.resuelto_en).toLocaleString('es-PE') : '', f.solucion ?? '', f.causa_raiz ?? '',
@@ -143,15 +144,15 @@ export default function Historial() {
               <h3><Icono nombre="calendario" tam={18} /> {dia} <small>{fs.length} reporte{fs.length === 1 ? '' : 's'}</small></h3>
               <ul className="lt-items">
                 {fs.map((f) => {
-                  const a = porId.get(f.activo_id)!
+                  const a = activoDe(f)
                   return abierto === f.id ? (
-                    <TarjetaFalla key={f.id} f={f} activo={a} etapa={etapaDeActivo(a)} puedeGestionar onCambiar={cambiar} />
+                    <TarjetaFalla key={f.id} f={f} activo={a} etapa={etapaDe(f)} puedeGestionar onCambiar={cambiar} />
                   ) : (
                     <li key={f.id} className={`lt-item est-${f.estado}`}>
                       <button type="button" onClick={() => setAbierto(f.id)}>
                         <time>{new Date(f.fecha).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}</time>
                         <span>
-                          <b>{titulo(a)}{subtitulo(a) ? ` · ${subtitulo(a)}` : ''}</b>
+                          <b>{a ? `${titulo(a)}${subtitulo(a) ? ` · ${subtitulo(a)}` : ''}` : `${etapaDe(f)?.nombre ?? 'Área'} (sin máquina)`}</b>
                           <small>{f.sintoma}{f.audio_path ? ' · 🎙 nota de voz' : ''} · {f.reportado_por ?? '—'}</small>
                         </span>
                         <span className={`badge ${ESTADOS_FALLA[f.estado].clase}`}>{ESTADOS_FALLA[f.estado].corto}</span>
@@ -193,7 +194,7 @@ function Ranking({ titulo: t, filas }: { titulo: string; filas: { clave: string;
   )
 }
 
-function resumir(lista: Falla[], porId: Map<number, Activo>, rango: Rango) {
+function resumir(lista: Falla[], activoDe: (f: Falla) => Activo | undefined, rango: Rango) {
   const paradas = lista.filter((f) => f.maquina_parada).length
   const horas = lista.reduce((s, f) => s + (f.horas_parada ?? 0), 0)
   const pctResueltos = lista.length ? Math.round((lista.filter((f) => f.estado === 'resuelta').length / lista.length) * 100) : 0
@@ -223,7 +224,7 @@ function resumir(lista: Falla[], porId: Map<number, Activo>, rango: Rango) {
     claves.forEach((k) => m.set(k, (m.get(k) ?? 0) + 1))
     return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)
   }
-  const topMaquinas = cuenta(lista.map((f) => porId.get(f.activo_id)!))
+  const topMaquinas = cuenta(lista.map(activoDe).filter((a): a is Activo => !!a))
   const topSintomas = cuenta(lista.flatMap((f) => f.sintoma.split(';').map((s) => s.trim()).filter(Boolean)))
 
   return { paradas, horas, pctResueltos, serie, unidad, maxSerie: Math.max(1, ...serie.map((p) => p.n)), topMaquinas, topSintomas }

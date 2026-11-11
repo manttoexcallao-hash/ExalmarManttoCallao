@@ -92,38 +92,45 @@ export async function ingresarCon(usuario: string, password: string): Promise<st
 export interface DatosRegistro {
   nombre: string
   celular: string
+  /** opcional: sin correo se usa uno interno basado en el celular */
   email: string
   password: string
 }
+
+/** Dominio interno para cuentas que solo tienen celular (no se muestra ni recibe correos). */
+export const DOMINIO_SOLO_CELULAR = 'celular.exalmar-mantenimiento.app'
 
 /** Crea la cuenta y entra de una vez. Queda como trabajador interno (solo reporta). */
 export async function registrarse(d: DatosRegistro): Promise<string | null> {
   const celular = normalizarCelular(d.celular)
   if (celular.length !== 9) throw new Error('Escribe tu celular de 9 dígitos.')
+  const correo = d.email.trim().toLowerCase()
   if (!supabase) {
     const todos = listarPerfilesDemo()
-    if (todos.some((p) => p.email === d.email.toLowerCase())) throw new Error('Ese correo ya tiene cuenta. Entra con él.')
+    if (correo && todos.some((p) => p.email === correo)) throw new Error('Ese correo ya tiene cuenta. Entra con él.')
     if (todos.some((p) => p.celular === celular)) throw new Error('Ese celular ya tiene cuenta. Entra con él.')
-    const nuevo: Perfil = { user_id: `demo-${Date.now()}`, email: d.email.toLowerCase(), nombre: d.nombre.trim(), celular, rol: 'trabajador', etapa_id: null }
+    const nuevo: Perfil = { user_id: `demo-${Date.now()}`, email: correo || null, nombre: d.nombre.trim(), celular, rol: 'trabajador', etapa_id: null }
     guardar('exalmar-demo-perfiles', [...todos, nuevo])
     return nuevo.user_id
   }
   const { data: libre } = await supabase.rpc('correo_de_celular', { p_celular: celular })
   if (libre) throw new Error('Ese celular ya tiene cuenta. Entra con él.')
+  const email = correo || `${celular}@${DOMINIO_SOLO_CELULAR}`
   const { data, error } = await supabase.auth.signUp({
-    email: d.email.trim(),
+    email,
     password: d.password,
     options: { data: { nombre: d.nombre.trim(), celular } },
   })
   if (error) {
     if (/registered|exists/i.test(error.message)) throw new Error('Ese correo ya tiene cuenta. Entra con él.')
+    if (/rate limit|confirm/i.test(error.message)) throw new Error('Falta un ajuste en Supabase: desactiva "Confirm email" (ver README).')
     if (/password/i.test(error.message)) throw new Error('La contraseña debe tener al menos 6 caracteres.')
     throw new Error(error.message)
   }
   if (!data.session) {
     // Si en Supabase está activo "Confirm email", primero hay que confirmar el correo.
-    const { error: e2 } = await supabase.auth.signInWithPassword({ email: d.email.trim(), password: d.password })
-    if (e2) throw new Error('Cuenta creada. Revisa tu correo para confirmarla y luego entra.')
+    const { error: e2 } = await supabase.auth.signInWithPassword({ email, password: d.password })
+    if (e2) throw new Error('Cuenta creada, pero Supabase pide confirmar el correo. El administrador debe desactivar "Confirm email".')
   }
   return null
 }

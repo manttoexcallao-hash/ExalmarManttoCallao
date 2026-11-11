@@ -54,7 +54,10 @@ export interface Activo {
 
 export interface Falla {
   id: number
-  activo_id: number
+  /** área del reporte (siempre) */
+  etapa_id: number
+  /** máquina (opcional: basta con el área) */
+  activo_id: number | null
   fecha: string
   sintoma: string
   detalle: string | null
@@ -77,7 +80,7 @@ export interface Falla {
 }
 
 /** Lo que manda la app al reportar; quién reportó lo completa la base de datos. */
-export type NuevaFalla = Pick<Falla, 'activo_id' | 'sintoma' | 'detalle' | 'causa_raiz' | 'accion' | 'horas_parada' | 'maquina_parada' | 'audio_path' | 'audio_segundos'>
+export type NuevaFalla = Pick<Falla, 'etapa_id' | 'activo_id' | 'sintoma' | 'detalle' | 'causa_raiz' | 'accion' | 'horas_parada' | 'maquina_parada' | 'audio_path' | 'audio_segundos'>
 
 export interface Perfil {
   user_id: string

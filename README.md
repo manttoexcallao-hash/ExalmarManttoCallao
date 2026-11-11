@@ -17,16 +17,16 @@ Stack: **Vite + React + TypeScript** (frontend en Vercel) y **Supabase** (Postgr
 |---|---|
 | **Jefe de planta** (`admin`) | Todo: tablero, flujograma, reportes de todas las áreas, histórico, datos por completar y **Equipo** para asignar roles. |
 | **Encargado de área** (`delegado`) | Su área: ve sus máquinas, **atiende y resuelve** los reportes, revisa el histórico y la guía de cuidado. |
-| **Trabajador interno** (`trabajador`) | Solo **reporta fallas**: elige área → máquina → qué pasó (marcando, escribiendo, dictando o con **nota de voz**). Ve **Mis reportes** y en qué van. |
+| **Trabajador interno** (`trabajador`) | Solo **reporta fallas**: elige el **área** y cuenta qué pasó (nota de voz, marcando, escribiendo o dictando). La **máquina es opcional**. Ve **Mis reportes** y en qué van. |
 | Sin acceso | Ve un aviso para pedir acceso al jefe. |
 
-**Cuentas:** cualquiera se registra en **Crear cuenta** (nombre, celular, correo, contraseña) y entra al instante como trabajador interno. Se ingresa con **correo o celular**, y la sesión queda guardada en el equipo (la próxima vez entra directo). Cada reporte guarda solo **quién lo hizo, su celular y su correo**.
+**Cuentas:** cualquiera se registra en **Crear cuenta** (nombre, celular y contraseña; el correo es opcional) y entra al instante como trabajador interno, sin confirmar nada. Se ingresa con **correo o celular**, y la sesión queda guardada en el equipo (la próxima vez entra directo). Cada reporte guarda solo **quién lo hizo, su celular y su correo**.
 
 | Pantalla | Para qué sirve |
 |---|---|
 | **Inicio** (jefe) | Tablero de estado, reportes sin resolver y diagrama de las 11 etapas (solo Descarga y Recepción habilitadas; el resto “En desarrollo”). |
 | **Flujograma** | Dos vistas: **Toda la planta** (3 caminos con partículas que se mueven por las flechas) y **Detalle: Descarga y Recepción**, el recorrido animado de 15 pasos (chata → desaguadores → malla → tolvas → pozas → colectores → bomba Lamella) con qué hace cada máquina, sus máquinas reales y cómo se cuida. |
-| **Reportar falla** | Área → máquina (buscador) → qué pasó: nota de voz (hasta 2 min), síntomas, dictado voz-a-texto. |
+| **Reportar falla** | Área → qué pasó: nota de voz (hasta 2 min), síntomas, dictado voz-a-texto y, si se sabe, la máquina (opcional). |
 | **Reportes** | Bandeja: **Nuevos / En atención / Resueltos**, con nota de voz, llamada o WhatsApp a quien reportó, botones **Lo atiendo** y **Resolver** (qué se hizo y la causa). Se actualiza cada 30 s. |
 | **Histórico** | Filtros por periodo, área y estado; reportes por día/semana, máquinas que más fallan, lo que más se reporta, tiempo promedio de solución, línea de tiempo y **descarga para Excel (CSV)**. |
 | **Máquina** | Semáforo (se actualiza solo con los reportes), **Cómo cuidarla** (animación, partes, rutina diaria y periódica, fallas típicas, seguridad), historial y datos técnicos. |
@@ -47,7 +47,7 @@ Toda la base de datos (tablas, roles, seguridad RLS, notas de voz en Storage, hi
 
 1. Crea el proyecto en https://supabase.com con la cuenta de la empresa.
 2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**. Al final debe mostrar `11 etapas · 44 sistemas · 315 activos · bucket_voz 1`. Se puede ejecutar de nuevo sin duplicar ni borrar nada (también actualiza una base ya creada).
-3. **Authentication › Sign In / Providers › Email:** desactiva **Confirm email** para que “Crear cuenta” deje entrar al instante.
+3. **Una sola vez:** **Authentication › Sign In / Providers › Email** › desactiva **Confirm email** › Save. Así nadie tiene que confirmar su correo nunca (y se puede crear cuenta solo con celular).
 4. **Cuentas con rol automático:** `jefe@exalmar.com` (jefe), `recepcion@exalmar.com` y `descarga@exalmar.com` (encargados). Si ya existen reciben su rol al correr el SQL; si se crean después, lo reciben solas. Para más jefes, agrégalos en `privado.roles_iniciales` o desde la pantalla Equipo.
 5. En **Project Settings › API**, copia el `Project URL` y la `anon public key`.
 

@@ -75,9 +75,9 @@ export default function Login() {
             <>
               <label>Nombre y apellido<input name="nombre" required autoComplete="name" placeholder="Ej.: Juan Pérez" /></label>
               <label>Celular<input name="celular" required inputMode="tel" autoComplete="tel" placeholder="987654321" pattern="[0-9 +]{9,15}" /></label>
-              <label>Correo<input name="email" type="email" required autoComplete="email" placeholder="nombre@correo.com" /></label>
+              <label>Correo <small className="muted">(opcional)</small><input name="email" type="email" autoComplete="email" placeholder="Si no tienes, déjalo vacío" /></label>
               <label>Contraseña<input name="password" type="password" required minLength={6} autoComplete="new-password" placeholder="Mínimo 6 caracteres" /></label>
-              <p className="muted nota">Entrarás como <b>{ROLES.trabajador.nombre}</b>: podrás reportar fallas. El jefe puede darte otro rol.</p>
+              <p className="muted nota">Entras al instante como <b>{ROLES.trabajador.nombre}</b>, sin confirmar nada. Luego ingresas con tu celular.</p>
             </>
           )}
           {error && <div className="alerta">{error}</div>}
