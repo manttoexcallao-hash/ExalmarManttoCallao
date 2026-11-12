@@ -19,7 +19,7 @@ const W = 240 // ancho de tarjeta
 const H = 400 // alto de tarjeta
 const IMG = 100 // alto de la ilustración
 const ANCHO = 2500
-const ALTO = 1720
+const ALTO = 2010
 const Y1 = 130 // fila del camino 1
 const Y2 = 710 // fila del camino 2
 const Y3 = 1250 // fila del camino 3
@@ -74,7 +74,7 @@ const FLECHAS: Flecha[] = [
   { d: `M${izq('DESCA') + 50},${aba('DESCA')} V${yFlecha('PAMA')} H${izq('PAMA')}`, tipo: 'agua', texto: 'agua de bombeo', tx: izq('DESCA') + 60, ty: 900 },
   { d: `M${cx('RECEP')},${aba('RECEP')} V${arr('PAMA')}`, tipo: 'agua', texto: 'agua con sangre y grasa', tx: cx('RECEP') + 10, ty: 900 },
   { d: `M${cx('PAMA')},${aba('PAMA')} V1675 H40`, tipo: 'agua', texto: 'agua limpia de vuelta al mar', tx: 60, ty: 1665 },
-  { d: `M${der('PAMA')},${yFlecha('PAMA')} H${cx('ACEIT') - 40} V${aba('ACEIT')}`, tipo: 'aceite', texto: 'grasa y sólidos recuperados', tx: (der('PAMA') + cx('ACEIT')) / 2, ty: yFlecha('PAMA') - 14, ancla: 'middle' },
+  { d: `M${der('PAMA')},${yFlecha('PAMA')} H${cx('ACEIT') - 40} V${aba('ACEIT')}`, tipo: 'aceite', texto: 'sólidos, espuma y grasa recuperados', tx: (der('PAMA') + cx('ACEIT')) / 2, ty: yFlecha('PAMA') - 14, ancla: 'middle' },
   // vapor
   { d: `M${cx('CALDE') - 40},${arr('CALDE')} V1165 H${cx('EVAPO') + 70} V${aba('EVAPO')}`, tipo: 'vapor' },
   { d: `M${der('CALDE')},${yFlecha('CALDE')} H${ANCHO - 40} V45 H${cx('COCCI')} V${arr('COCCI')}`, tipo: 'vapor', texto: 'vapor', tx: ANCHO - 52, ty: 900, ancla: 'end' },
@@ -128,9 +128,10 @@ function Particulas({ d, tipo }: { d: string; tipo: Tipo }) {
 }
 
 const CARRILES = [
-  { y: 70, h: 490, titulo: '1  Camino del pescado: se vuelve harina', clase: 'c1' },
-  { y: 580, h: 590, titulo: '2  Camino del líquido: se saca el aceite', clase: 'c2' },
+  { y: 70, h: 490, titulo: '1  Camino del pescado: se vuelve harina (CHI)', clase: 'c1' },
+  { y: 580, h: 590, titulo: '2  Camino del líquido: se saca el aceite (CHI)', clase: 'c2' },
   { y: 1190, h: 510, titulo: '3  Camino del agua: se limpia antes de volver al mar', clase: 'c3' },
+  { y: 1720, h: 270, titulo: '4  Consumo Humano Directo (CHD): línea aparte', clase: 'c4' },
 ]
 
 const ORDEN_TOUR = ['DESCA', 'RECEP', 'COCCI', 'PRENS', 'ACEIT', 'EVAPO', 'SECAD', 'MOLIE', 'ENSAQ', 'CALDE', 'PAMA']
@@ -268,6 +269,7 @@ function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
             </g>
           ))}
           <text x={cx('CALDE')} y={aba('CALDE') + 34} textAnchor="middle" className="flecha-texto t-vapor">Los calderos dan vapor (líneas rojas)</text>
+          <SeccionCHD />
 
           {PRODUCTOS.map((p) => (
             <g key={p.texto} className="producto">
@@ -455,8 +457,28 @@ function NodoEtapa({ e, x, y, sis, resumenSistema, activo, permitido, abrir }: {
         <rect x={seg(tot.bien) + seg(tot.revisar)} width={seg(tot.parada)} height="9" className="b-rojo" />
       </g>
       <text x={W / 2} y={H - 10} className="cuenta">
-        {tot.n} máquinas{tot.parada ? ` · ${tot.parada} paradas` : tot.revisar ? ` · ${tot.revisar} por revisar` : ' · todas bien'}
+        {tot.n} máquinas{tot.parada ? ` · ${tot.parada} inoperativas` : tot.revisar ? ` · ${tot.revisar} por revisar` : ' · todas bien'}
       </text>
+    </g>
+  )
+}
+
+/** Separación entre Consumo Humano Indirecto (harina y aceite) y Directo (congelado / conservas). */
+function SeccionCHD() {
+  const y = 1790
+  return (
+    <g className="seccion-chd">
+      <rect x="60" y={y} width="1560" height="170" rx="18" className="chd-caja" />
+      <text x="90" y={y + 44} className="chd-titulo">Pescado para Consumo Humano Directo (CHD): congelado o conservas</text>
+      <text x="90" y={y + 82} className="chd-txt">Tiene su propia línea y no pasa por la planta de harina. Se separa del Consumo Humano Indirecto (CHI),</text>
+      <text x="90" y={y + 110} className="chd-txt">que son los caminos 1 y 2 de arriba: harina y aceite de pescado.</text>
+      <rect x="90" y={y + 126} width="370" height="30" rx="15" className="chd-pill" />
+      <text x="275" y={y + 147} textAnchor="middle" className="chd-pill-txt">Zonas y equipos por confirmar con Exalmar</text>
+      <rect x="1680" y={y} width="780" height="170" rx="18" className="chi-caja" />
+      <text x="1710" y={y + 44} className="chd-titulo">¿CHI o CHD?</text>
+      <text x="1710" y={y + 82} className="chd-txt"><tspan className="chd-neg">CHI</tspan> · Consumo Humano Indirecto: harina y aceite</text>
+      <text x="1710" y={y + 110} className="chd-txt">(alimento para peces y animales, y suplementos).</text>
+      <text x="1710" y={y + 144} className="chd-txt"><tspan className="chd-neg">CHD</tspan> · Consumo Humano Directo: va a la mesa.</text>
     </g>
   )
 }

@@ -116,7 +116,7 @@ function Migas({ a }: { a: Activo }) {
 }
 
 function CabeceraFicha({ a, queHace }: { a: Activo; queHace: string }) {
-  const { sistema, padre } = useCatalogo()
+  const { padre } = useCatalogo()
   const pa = padre(a)
   return (
     <section className={`ficha-cab estado-${a.estado}`}>
@@ -124,7 +124,8 @@ function CabeceraFicha({ a, queHace }: { a: Activo; queHace: string }) {
       <div className="ficha-titulo">
         <span className="familia">{a.clasificacion === 'equipo' ? 'Máquina' : 'Pieza'} · {a.familia}</span>
         <h1>{titulo(a)}{subtitulo(a) ? <small className="sub-h1"> · {subtitulo(a)}</small> : null}</h1>
-        <p className="grande-txt">{paraQueSirve(a.descripcion) ?? queHace ?? sistema(a.sistema_id)?.explicacion}</p>
+        <p className="grande-txt">{queHace}</p>
+        {paraQueSirve(a.descripcion) && <p className="muted">Según el inventario: {paraQueSirve(a.descripcion)}</p>}
         {pa && (
           <p className="muted">Es parte de: <Link to={`/maquina/${pa.id}`}>{titulo(pa)}{subtitulo(pa) ? ` · ${subtitulo(pa)}` : ''}</Link></p>
         )}

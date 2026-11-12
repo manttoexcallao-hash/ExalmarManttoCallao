@@ -130,6 +130,17 @@ alter table fallas alter column etapa_id set not null;
 create index if not exists fallas_etapa_idx on fallas(etapa_id);
 create index if not exists fallas_fecha_idx on fallas(fecha desc);
 create index if not exists fallas_estado_idx on fallas(estado);
+
+-- Comentarios de cada reporte: el técnico, el encargado y el jefe van explicando qué sucedió
+create table if not exists falla_comentarios (
+  id          bigint generated always as identity primary key,
+  falla_id    bigint not null references fallas(id) on delete cascade,
+  texto       text not null check (length(trim(texto)) > 0),
+  autor       text,                                   -- nombre de quien comentó (lo pone la base de datos)
+  created_by  uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists falla_comentarios_falla_idx on falla_comentarios(falla_id, created_at);
 create index if not exists fallas_activo_idx on fallas(activo_id);
 create index if not exists fallas_created_by_idx on fallas(created_by);
 
@@ -327,6 +338,17 @@ revoke all on function privado.falla_completar() from public, anon, authenticate
 drop trigger if exists fallas_completar on fallas;
 create trigger fallas_completar before insert on fallas for each row execute function privado.falla_completar();
 
+-- El nombre de quien comenta lo pone la base de datos (no se puede suplantar)
+create or replace function privado.comentario_autor() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  select coalesce(nombre, email, celular) into new.autor from public.perfiles where user_id = (select auth.uid());
+  return new;
+end $$;
+revoke all on function privado.comentario_autor() from public, anon, authenticated;
+drop trigger if exists comentarios_autor on falla_comentarios;
+create trigger comentarios_autor before insert on falla_comentarios for each row execute function privado.comentario_autor();
+
 -- Al cambiar el estado de un reporte se pone la fecha y quién lo atendió / resolvió
 create or replace function privado.falla_seguimiento() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -350,7 +372,7 @@ drop trigger if exists fallas_seguimiento on fallas;
 create trigger fallas_seguimiento before update on fallas for each row execute function privado.falla_seguimiento();
 
 -- El semáforo de la máquina sigue a sus reportes abiertos:
--- alguno la paró -> malograda · alguno abierto -> en observación · todos resueltos -> funciona bien
+-- alguno la paró -> inoperativo · alguno abierto -> en observación · todos resueltos -> funciona bien
 create or replace function privado.falla_semaforo() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_activo bigint := coalesce(new.activo_id, old.activo_id);
@@ -378,6 +400,7 @@ alter table activos    enable row level security;
 alter table fallas     enable row level security;
 alter table repuestos  enable row level security;
 alter table documentos enable row level security;
+alter table falla_comentarios enable row level security;
 
 do $$
 declare t text; p record;
@@ -385,7 +408,7 @@ begin
   -- borrar todas las políticas anteriores para dejar solo las de este archivo
   for p in select policyname, tablename from pg_policies
            where schemaname = 'public'
-             and tablename in ('perfiles','etapas','sistemas','activos','fallas','repuestos','documentos') loop
+             and tablename in ('perfiles','etapas','sistemas','activos','fallas','repuestos','documentos','falla_comentarios') loop
     execute format('drop policy %I on %I', p.policyname, p.tablename);
   end loop;
 
@@ -439,6 +462,14 @@ create policy "atender o resolver" on fallas for update to authenticated
 create policy "jefe borra fallas" on fallas for delete to authenticated
   using ((select privado.rol_actual()) = 'admin');
 
+-- comentarios: los ve y escribe quien puede ver el reporte; cada uno borra los suyos (el jefe, cualquiera)
+create policy "ver comentarios" on falla_comentarios for select to authenticated
+  using (exists (select 1 from fallas f where f.id = falla_id));
+create policy "comentar" on falla_comentarios for insert to authenticated
+  with check (created_by = (select auth.uid()) and exists (select 1 from fallas f where f.id = falla_id));
+create policy "borrar comentario" on falla_comentarios for delete to authenticated
+  using (created_by = (select auth.uid()) or (select privado.rol_actual()) = 'admin');
+
 -- perfiles: cada uno ve el suyo; el jefe ve y asigna roles a todos
 create policy "ver mi perfil o jefe" on perfiles for select to authenticated
   using (user_id = (select auth.uid()) or (select privado.rol_actual()) = 'admin');
@@ -449,7 +480,7 @@ create policy "jefe borra perfiles" on perfiles for delete to authenticated
   using ((select privado.rol_actual()) = 'admin' and user_id <> (select auth.uid()));
 
 -- sin acceso para visitantes sin login
-revoke all on etapas, sistemas, activos, fallas, repuestos, documentos, perfiles from anon;
+revoke all on etapas, sistemas, activos, fallas, repuestos, documentos, perfiles, falla_comentarios from anon;
 
 -- =====================================================================
 -- 4. NOTAS DE VOZ (Supabase Storage, bucket privado "notas-voz")
@@ -486,21 +517,21 @@ insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,s
 insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('MOLIE','Enfriado, purificado y molienda',8,'en_desarrollo','Enfriador, purificador y molinos dan la granulometría final y retiran impurezas.','La harina se enfría, se limpia de basura y se muele fina como azúcar.','Harina seca caliente','Harina molida') on conflict (codigo) do update set explicacion = excluded.explicacion, estado = excluded.estado;
 insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('ENSAQ','Antioxidante y ensaque',9,'en_desarrollo','Se agrega antioxidante, se pesa en sacos de 50 kg y se almacena.','Se le pone un protector (antioxidante) y se guarda en sacos de 50 kilos.','Harina molida','Harina ensacada') on conflict (codigo) do update set explicacion = excluded.explicacion, estado = excluded.estado;
 insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('CALDE','Calderos',10,'en_desarrollo','Seis calderos a gas natural generan el vapor para cocción, secado y evaporación.','Los calderos hacen el vapor que usan la cocina y los secadores.','Gas natural + agua tratada','Vapor') on conflict (codigo) do update set explicacion = excluded.explicacion, estado = excluded.estado;
-insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('PAMA','Tratamiento de efluentes (PAMA)',11,'en_desarrollo','Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.','El agua usada se limpia antes de devolverla al mar, y se recupera la grasa que traía.','Agua de bombeo','Agua tratada + sólidos y aceite recuperados') on conflict (codigo) do update set explicacion = excluded.explicacion, estado = excluded.estado;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'BOMVA','Bombas de vacio',id,3,'Bombas de vacío del sistema Fishman de succión.','Chupan el aire para que el pescado suba desde el barco.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'COMPR','Sistema de compresión',id,2,'Compresores que generan el flujo para el sistema de descarga.','Hacen aire a presión para empujar el pescado por las mangueras.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'GEPOT','Generacion de potencia',id,1,'Motores de combustión que dan energía a la chata.','Motores que dan la fuerza a toda la chata.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'IBODE','Inundación de bodegas',id,4,'Bombas de cebado y baldeo para inundar las bodegas.','Echan agua a las bodegas del barco para que el pescado flote y salga fácil.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'SINEU','Sistema neumático de valvulas',id,6,'Compresores auxiliares y válvulas neumáticas.','Abren y cierran las válvulas con aire, como interruptores.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TRAMP','Transporte de materia prima',id,5,'Mangueras de succión y tanques de transferencia.','Las mangueras y tanques por donde viaja el pescado hasta la orilla.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'ALIME','Alimentación de materia prima',id,7,'Bomba lamella y tolva que alimentan al tolvín de cocinas.','La bomba que manda el pescado a la cocina.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'DESAG','Desaguado de materia prima',id,1,'Desaguadores rotativos y vibratorios que separan el agua de bombeo.','Coladores gigantes que le quitan el agua al pescado.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'POALM','Pozas de almacenamiento',id,5,'Pozas de almacenamiento y sus helicoidales extractores.','Piscinas donde se guarda el pescado; un tornillo gigante lo saca.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'SPESA','Sistema de pesaje',id,3,'Tolvas de pesaje por batch, tableros e impresoras de reporte.','Balanzas gigantes que pesan el pescado para saber cuánto llegó.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TELEC','Tableros electricos',id,8,'Tableros de fuerza, control y variadores de la zona de recepción.','Los tableros con botones y cables que prenden y controlan las máquinas.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TMECA','Transportadores mecanicos',id,6,'Transportadores helicoidales colectores de pozas.','Tornillos gigantes que juntan el pescado de las pozas.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TOBOG','Toboganes',id,4,'Toboganes que guían la materia prima a las pozas.','Resbaladeras que llevan el pescado a cada poza.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TRAMA','Transporte de materia prima',id,2,'Transportadores de malla y rastra.','Fajas con malla que llevan el pescado y terminan de escurrirlo.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into etapas (codigo,nombre,orden,estado,descripcion,explicacion,entrada,salida) values ('PAMA','Tratamiento de efluentes (PAMA)',11,'en_desarrollo','Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.','Limpia el agua de bombeo y la sanguaza antes de devolverlas al mar, y recupera lo que traen: sólidos, grasa, espuma y aceite, que vuelven al proceso para hacer harina y aceite.','Agua de bombeo','Agua tratada + sólidos y aceite recuperados') on conflict (codigo) do update set explicacion = excluded.explicacion, estado = excluded.estado;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'BOMVA','Bombas de vacio',id,3,'Bombas de vacío del sistema Fishman de succión.','Bombas de vacío que bajan la presión dentro de los tanques de transferencia para succionar el pescado desde las bodegas del barco.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'COMPR','Sistema de compresión',id,2,'Compresores que generan el flujo para el sistema de descarga.','Compresores de tornillo que llenan de aire a presión los tanques de transferencia para empujar la mezcla de pescado y agua por la tubería hasta la planta.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'GEPOT','Generacion de potencia',id,1,'Motores de combustión que dan energía a la chata.','Dos motores diésel (C-18 en la línea Norte y Doosan en la Sur) que, mediante tomafuerzas, mueven las bombas de vacío y los compresores de la chata.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'IBODE','Inundación de bodegas',id,4,'Bombas de cebado y baldeo para inundar las bodegas.','Bombas que meten agua de mar a las bodegas del barco para formar una mezcla con el pescado que se pueda succionar.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'SINEU','Sistema neumático de valvulas',id,6,'Compresores auxiliares y válvulas neumáticas.','Tanques de aire y válvulas neumáticas que abren y cierran el paso en cada tanque de transferencia para alternar el ciclo de vacío y presión.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TRAMP','Transporte de materia prima',id,5,'Mangueras de succión y tanques de transferencia.','Manguerón de succión y tanques de transferencia (A, B y C por línea): se llenan con vacío y se vacían con presión, por turnos, y mandan el pescado por tubería aérea.' from etapas where codigo='DESCA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'ALIME','Alimentación de materia prima',id,7,'Bomba lamella y tolva que alimentan al tolvín de cocinas.','Tolvín y bomba Lamella (30–120 t/h) que impulsan el pescado hasta las cocinas; el elevador de rastras es la otra opción.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'DESAG','Desaguado de materia prima',id,1,'Desaguadores rotativos y vibratorios que separan el agua de bombeo.','Desaguador rotativo (separa el 80–90 % del agua) y desaguador vibratorio (quita el agua que queda sacudiendo el pescado). El agua va al PAMA.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'POALM','Pozas de almacenamiento',id,5,'Pozas de almacenamiento y sus helicoidales extractores.','Seis pozas de concreto (unas 170–180 t cada una) con piso inclinado y drenadores de sanguaza; en el fondo, un tornillo extractor saca el pescado.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'SPESA','Sistema de pesaje',id,3,'Tolvas de pesaje por batch, tableros e impresoras de reporte.','Pre-tolva y dos tolvas de pesaje que pesan el pescado por tandas (1.2–1.8 t) y lo sueltan con compuerta neumática. Con ese peso se paga al armador.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TELEC','Tableros electricos',id,8,'Tableros de fuerza, control y variadores de la zona de recepción.','Tableros eléctricos y de control desde donde los operadores prenden, paran y bloquean cada equipo y ven las cámaras.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TMECA','Transportadores mecanicos',id,6,'Transportadores helicoidales colectores de pozas.','Transportadores helicoidales (colectores TH) que juntan lo que sale de las pozas y lo llevan al tolvín de la bomba Lamella.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TOBOG','Toboganes',id,4,'Toboganes que guían la materia prima a las pozas.','Cuatro canaletas inclinadas de acero inoxidable que llevan por gravedad el pescado pesado a la poza elegida.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TRAMA','Transporte de materia prima',id,2,'Transportadores de malla y rastra.','Transportador de malla que sube el pescado unos 25 m hasta las tolvas y le da la última escurrida; aquí también está el elevador de rastras.' from etapas where codigo='RECEP' on conflict (codigo) do update set explicacion = excluded.explicacion;
 insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TOLCO','Tolvines de alimentación',id,1,null,'Embudos que reciben el pescado justo antes de la cocina.' from etapas where codigo='COCCI' on conflict (codigo) do update set explicacion = excluded.explicacion;
 insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'COCIN','Cocinadores',id,2,null,'Ollas gigantes que cocinan el pescado con vapor.' from etapas where codigo='COCCI' on conflict (codigo) do update set explicacion = excluded.explicacion;
 insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'PREST','Prestrainers',id,1,null,'Coladores que escurren el líquido antes de prensar.' from etapas where codigo='PRENS' on conflict (codigo) do update set explicacion = excluded.explicacion;
@@ -526,11 +557,11 @@ insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) sele
 insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'CALDR','Calderos',id,1,null,'Hacen el vapor que usa toda la planta.' from etapas where codigo='CALDE' on conflict (codigo) do update set explicacion = excluded.explicacion;
 insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'BOMCA','Bombas de agua de calderos',id,2,null,'Empujan el agua limpia hacia los calderos.' from etapas where codigo='CALDE' on conflict (codigo) do update set explicacion = excluded.explicacion;
 insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'AGUCA','Agua y vapor',id,3,null,'Preparan el agua y reparten el vapor.' from etapas where codigo='CALDE' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TROME','Tromeles y agua de bombeo',id,1,null,'Coladores giratorios que atrapan escamas y restos del agua usada.' from etapas where codigo='PAMA' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'FLOTA','Trampas de grasa y celdas de flotación',id,2,null,'Hacen que la grasa suba a la superficie para sacarla.' from etapas where codigo='PAMA' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'ESPUM','Tratamiento de espuma',id,3,null,'Tratan la espuma con grasa que se recupera del agua.' from etapas where codigo='PAMA' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'SEPPA','Separadoras y aceite PAMA',id,4,null,'Recuperan el aceite que traía el agua usada.' from etapas where codigo='PAMA' on conflict (codigo) do update set explicacion = excluded.explicacion;
-insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'LODOS','Lodos y tricanter',id,5,null,'Separan los lodos y recuperan lo último de sólidos y aceite.' from etapas where codigo='PAMA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'TROME','Tromeles y agua de bombeo',id,1,null,'Sensores de color separan el agua clara (se descarta) de la roja; los trómeles, coladores giratorios de malla muy fina, recuperan sólidos como escamas, piel y restos de pescado.' from etapas where codigo='PAMA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'FLOTA','Trampas de grasa y celdas de flotación',id,2,null,'El agua reposa para que la grasa suba; en las celdas se inyectan burbujas finas de aire que arrastran grasa y sólidos a la superficie como espuma.' from etapas where codigo='PAMA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'ESPUM','Tratamiento de espuma',id,3,null,'La espuma recogida se calienta para coagularla y se separa en sólidos, que vuelven a la harina, y en un líquido con aceite.' from etapas where codigo='PAMA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'SEPPA','Separadoras y aceite PAMA',id,4,null,'Centrífugas que separan el aceite recuperado del agua y de los sólidos finos.' from etapas where codigo='PAMA' on conflict (codigo) do update set explicacion = excluded.explicacion;
+insert into sistemas (codigo,nombre,etapa_id,orden,descripcion,explicacion) select 'LODOS','Lodos y tricanter',id,5,null,'Un tricanter (centrífuga de tres salidas) separa los lodos en sólidos, aceite y agua; los sólidos vuelven al secado.' from etapas where codigo='PAMA' on conflict (codigo) do update set explicacion = excluded.explicacion;
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 4518,45989,null,'equipo','Bomba vacio','BOMBA VACIO / SISTEMA FISHMAN / LINEA NORTE','90300001662','VOONER','BG20',null,'Norte','800 RPM',800.0,'RPM','Velocidad',null,'SISTEMA DE VACIO LADO NORTE','Wilson Silva','2026-08-13','https://quantservice.sharepoint.com/sites/PE01ConfiabilidadQuant/Lists/RegistroFotosInventarioEquipos/DispForm.aspx?ID=4650','Sin N° serie',id from sistemas where codigo='BOMVA' on conflict (inv_id) do nothing;
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 4631,45426,null,'equipo','Bomba vacio','BOMBA VACIO / SISTEMA FISHMAN / LINEA SUR','90300001607','VOONER','BG20',null,'Sur','800 rpm',800.0,'RPM','Velocidad',null,'SISTEMA DE VACIO LADO SUR','Wilson Silva','2026-08-13','https://quantservice.sharepoint.com/sites/PE01ConfiabilidadQuant/Lists/RegistroFotosInventarioEquipos/DispForm.aspx?ID=4763','Sin N° serie',id from sistemas where codigo='BOMVA' on conflict (inv_id) do nothing;
 insert into activos (inv_id,sap,sap_padre,clasificacion,familia,descripcion,placa,marca,modelo,serie,linea,dato_tecnico,valor,unidad_medida,tipo_dato,potencia_kw,observacion,inventariador,fecha_registro,foto_url,pendientes,sistema_id) select 6164,45884,31212,'equipo','Tomafuerza mecanico','TOMA FUERZA / BOMBA VACIO / MOTOR DOOSAN - LINEA SUR','90300001608','TWIN-DISC','SP214P1','2047141','Sur',null,null,null,null,null,null,'Roosevelt Tejada','2026-09-02','https://quantservice.sharepoint.com/sites/PE01ConfiabilidadQuant/Lists/RegistroFotosInventarioEquipos/DispForm.aspx?ID=6312','Sin dato técnico (potencia/capacidad)',id from sistemas where codigo='BOMVA' on conflict (inv_id) do nothing;

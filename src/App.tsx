@@ -53,8 +53,8 @@ function Encabezado({ onAyuda }: { onAyuda: () => void }) {
       </Link>
       <Menu />
       <div className="usuario">
-        <button type="button" className="btn ghost claro" onClick={onAyuda}>
-          <Icono nombre="ayuda" tam={18} /> ¿Cómo se usa?
+        <button type="button" className="btn ghost claro" onClick={onAyuda} aria-label="¿Cómo se usa?">
+          <Icono nombre="ayuda" tam={18} /> <span className="txt-ayuda">¿Cómo se usa?</span>
         </button>
         <span className="chip-usuario" title={perfil.email ?? ''}>
           <Icono nombre="persona" tam={18} />

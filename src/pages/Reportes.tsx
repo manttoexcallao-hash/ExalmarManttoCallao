@@ -126,7 +126,7 @@ function KpisBandeja({ visibles }: { visibles: Falla[] }) {
     <div className="kpis-reportes">
       <div className={`kpi ${abiertas ? 'rojo' : ''}`}><b>{abiertas}</b><span>nuevos sin atender</span></div>
       <div className={`kpi ${enAtencion ? 'ambar' : ''}`}><b>{enAtencion}</b><span>en atención</span></div>
-      <div className={`kpi ${paradas ? 'rojo' : ''}`}><b>{paradas}</b><span>máquinas paradas ahora</span></div>
+      <div className={`kpi ${paradas ? 'rojo' : ''}`}><b>{paradas}</b><span>máquinas inoperativas ahora</span></div>
       <div className="kpi verde"><b>{resueltas30.length}</b><span>resueltos en 30 días</span></div>
       <div className="kpi"><b>{promedioSolucion(resueltas30) ?? '—'}</b><span>tiempo promedio para resolver</span></div>
     </div>

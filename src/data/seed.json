@@ -106,7 +106,7 @@
       "orden": 11,
       "estado": "en_desarrollo",
       "descripcion": "Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.",
-      "explicacion": "El agua usada se limpia antes de devolverla al mar, y se recupera la grasa que traía.",
+      "explicacion": "Limpia el agua de bombeo y la sanguaza antes de devolverlas al mar, y recupera lo que traen: sólidos, grasa, espuma y aceite, que vuelven al proceso para hacer harina y aceite.",
       "entrada": "Agua de bombeo",
       "salida": "Agua tratada + sólidos y aceite recuperados"
     }
@@ -182,7 +182,7 @@
       "etapa": "DESCA",
       "orden": 1,
       "descripcion": "Motores de combustión que dan energía a la chata.",
-      "explicacion": "Motores que dan la fuerza a toda la chata."
+      "explicacion": "Dos motores diésel (C-18 en la línea Norte y Doosan en la Sur) que, mediante tomafuerzas, mueven las bombas de vacío y los compresores de la chata."
     },
     {
       "codigo": "COMPR",
@@ -190,7 +190,7 @@
       "etapa": "DESCA",
       "orden": 2,
       "descripcion": "Compresores que generan el flujo para el sistema de descarga.",
-      "explicacion": "Hacen aire a presión para empujar el pescado por las mangueras."
+      "explicacion": "Compresores de tornillo que llenan de aire a presión los tanques de transferencia para empujar la mezcla de pescado y agua por la tubería hasta la planta."
     },
     {
       "codigo": "BOMVA",
@@ -198,7 +198,7 @@
       "etapa": "DESCA",
       "orden": 3,
       "descripcion": "Bombas de vacío del sistema Fishman de succión.",
-      "explicacion": "Chupan el aire para que el pescado suba desde el barco."
+      "explicacion": "Bombas de vacío que bajan la presión dentro de los tanques de transferencia para succionar el pescado desde las bodegas del barco."
     },
     {
       "codigo": "IBODE",
@@ -206,7 +206,7 @@
       "etapa": "DESCA",
       "orden": 4,
       "descripcion": "Bombas de cebado y baldeo para inundar las bodegas.",
-      "explicacion": "Echan agua a las bodegas del barco para que el pescado flote y salga fácil."
+      "explicacion": "Bombas que meten agua de mar a las bodegas del barco para formar una mezcla con el pescado que se pueda succionar."
     },
     {
       "codigo": "TRAMP",
@@ -214,7 +214,7 @@
       "etapa": "DESCA",
       "orden": 5,
       "descripcion": "Mangueras de succión y tanques de transferencia.",
-      "explicacion": "Las mangueras y tanques por donde viaja el pescado hasta la orilla."
+      "explicacion": "Manguerón de succión y tanques de transferencia (A, B y C por línea): se llenan con vacío y se vacían con presión, por turnos, y mandan el pescado por tubería aérea."
     },
     {
       "codigo": "SINEU",
@@ -222,7 +222,7 @@
       "etapa": "DESCA",
       "orden": 6,
       "descripcion": "Compresores auxiliares y válvulas neumáticas.",
-      "explicacion": "Abren y cierran las válvulas con aire, como interruptores."
+      "explicacion": "Tanques de aire y válvulas neumáticas que abren y cierran el paso en cada tanque de transferencia para alternar el ciclo de vacío y presión."
     },
     {
       "codigo": "ANTIO",
@@ -302,7 +302,7 @@
       "etapa": "PAMA",
       "orden": 1,
       "descripcion": null,
-      "explicacion": "Coladores giratorios que atrapan escamas y restos del agua usada."
+      "explicacion": "Sensores de color separan el agua clara (se descarta) de la roja; los trómeles, coladores giratorios de malla muy fina, recuperan sólidos como escamas, piel y restos de pescado."
     },
     {
       "codigo": "FLOTA",
@@ -310,7 +310,7 @@
       "etapa": "PAMA",
       "orden": 2,
       "descripcion": null,
-      "explicacion": "Hacen que la grasa suba a la superficie para sacarla."
+      "explicacion": "El agua reposa para que la grasa suba; en las celdas se inyectan burbujas finas de aire que arrastran grasa y sólidos a la superficie como espuma."
     },
     {
       "codigo": "ESPUM",
@@ -318,7 +318,7 @@
       "etapa": "PAMA",
       "orden": 3,
       "descripcion": null,
-      "explicacion": "Tratan la espuma con grasa que se recupera del agua."
+      "explicacion": "La espuma recogida se calienta para coagularla y se separa en sólidos, que vuelven a la harina, y en un líquido con aceite."
     },
     {
       "codigo": "SEPPA",
@@ -326,7 +326,7 @@
       "etapa": "PAMA",
       "orden": 4,
       "descripcion": null,
-      "explicacion": "Recuperan el aceite que traía el agua usada."
+      "explicacion": "Centrífugas que separan el aceite recuperado del agua y de los sólidos finos."
     },
     {
       "codigo": "LODOS",
@@ -334,7 +334,7 @@
       "etapa": "PAMA",
       "orden": 5,
       "descripcion": null,
-      "explicacion": "Separan los lodos y recuperan lo último de sólidos y aceite."
+      "explicacion": "Un tricanter (centrífuga de tres salidas) separa los lodos en sólidos, aceite y agua; los sólidos vuelven al secado."
     },
     {
       "codigo": "PREST",
@@ -374,7 +374,7 @@
       "etapa": "RECEP",
       "orden": 1,
       "descripcion": "Desaguadores rotativos y vibratorios que separan el agua de bombeo.",
-      "explicacion": "Coladores gigantes que le quitan el agua al pescado."
+      "explicacion": "Desaguador rotativo (separa el 80–90 % del agua) y desaguador vibratorio (quita el agua que queda sacudiendo el pescado). El agua va al PAMA."
     },
     {
       "codigo": "TRAMA",
@@ -382,7 +382,7 @@
       "etapa": "RECEP",
       "orden": 2,
       "descripcion": "Transportadores de malla y rastra.",
-      "explicacion": "Fajas con malla que llevan el pescado y terminan de escurrirlo."
+      "explicacion": "Transportador de malla que sube el pescado unos 25 m hasta las tolvas y le da la última escurrida; aquí también está el elevador de rastras."
     },
     {
       "codigo": "SPESA",
@@ -390,7 +390,7 @@
       "etapa": "RECEP",
       "orden": 3,
       "descripcion": "Tolvas de pesaje por batch, tableros e impresoras de reporte.",
-      "explicacion": "Balanzas gigantes que pesan el pescado para saber cuánto llegó."
+      "explicacion": "Pre-tolva y dos tolvas de pesaje que pesan el pescado por tandas (1.2–1.8 t) y lo sueltan con compuerta neumática. Con ese peso se paga al armador."
     },
     {
       "codigo": "TOBOG",
@@ -398,7 +398,7 @@
       "etapa": "RECEP",
       "orden": 4,
       "descripcion": "Toboganes que guían la materia prima a las pozas.",
-      "explicacion": "Resbaladeras que llevan el pescado a cada poza."
+      "explicacion": "Cuatro canaletas inclinadas de acero inoxidable que llevan por gravedad el pescado pesado a la poza elegida."
     },
     {
       "codigo": "POALM",
@@ -406,7 +406,7 @@
       "etapa": "RECEP",
       "orden": 5,
       "descripcion": "Pozas de almacenamiento y sus helicoidales extractores.",
-      "explicacion": "Piscinas donde se guarda el pescado; un tornillo gigante lo saca."
+      "explicacion": "Seis pozas de concreto (unas 170–180 t cada una) con piso inclinado y drenadores de sanguaza; en el fondo, un tornillo extractor saca el pescado."
     },
     {
       "codigo": "TMECA",
@@ -414,7 +414,7 @@
       "etapa": "RECEP",
       "orden": 6,
       "descripcion": "Transportadores helicoidales colectores de pozas.",
-      "explicacion": "Tornillos gigantes que juntan el pescado de las pozas."
+      "explicacion": "Transportadores helicoidales (colectores TH) que juntan lo que sale de las pozas y lo llevan al tolvín de la bomba Lamella."
     },
     {
       "codigo": "ALIME",
@@ -422,7 +422,7 @@
       "etapa": "RECEP",
       "orden": 7,
       "descripcion": "Bomba lamella y tolva que alimentan al tolvín de cocinas.",
-      "explicacion": "La bomba que manda el pescado a la cocina."
+      "explicacion": "Tolvín y bomba Lamella (30–120 t/h) que impulsan el pescado hasta las cocinas; el elevador de rastras es la otra opción."
     },
     {
       "codigo": "TELEC",
@@ -430,7 +430,7 @@
       "etapa": "RECEP",
       "orden": 8,
       "descripcion": "Tableros de fuerza, control y variadores de la zona de recepción.",
-      "explicacion": "Los tableros con botones y cables que prenden y controlan las máquinas."
+      "explicacion": "Tableros eléctricos y de control desde donde los operadores prenden, paran y bloquean cada equipo y ven las cámaras."
     },
     {
       "codigo": "RODIS",

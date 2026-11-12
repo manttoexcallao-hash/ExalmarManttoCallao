@@ -82,7 +82,7 @@ export default function RecorridoFase1() {
           })}
           <li className="recorrido-fin">
             <p><Icono nombre="olla" tam={22} /><span>Sigue en <b>Cocción</b> (en desarrollo).</span></p>
-            <p><Icono nombre="hoja" tam={22} /><span>El agua usada va a <b>tanques con sensores de color</b>: la clara se descarta, la roja pasa por trómeles al <b>PAMA</b> y se recupera ~9 % de sólidos y grasa.</span></p>
+            <p><Icono nombre="hoja" tam={22} /><span>El agua usada va a <b>tanques con sensores de color</b>: la clara se descarta, la roja pasa al <b>PAMA</b>, donde se recuperan sólidos, espuma, grasa y aceite (~9 %) antes de devolver el agua al mar.</span></p>
           </li>
         </ol>
 

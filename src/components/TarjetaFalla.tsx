@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import Comentarios from './Comentarios'
 import Dialogo from './Dialogo'
 import Icono from './Icono'
 import { BotonDictar, NotaGuardada } from './Voz'
@@ -45,6 +46,7 @@ export default function TarjetaFalla({
       </div>
       <Contenido f={f} />
       <LineaSeguimiento f={f} />
+      <Comentarios fallaId={f.id} />
       <div className="tf-pie">
         <Contacto f={f} activo={activo} />
         {puedeGestionar && <Acciones f={f} ocupado={ocupado} onCambiar={cambiar} onResolver={() => setResolviendo(true)} />}

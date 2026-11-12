@@ -91,7 +91,7 @@ export default function Area({ codigo: codigoProp }: { codigo?: string }) {
               <div className="conteo">
                 <span className="semaforo-mini operativo"><i />{lista.filter((a) => a.estado === 'operativo').length} bien</span>
                 <span className="semaforo-mini observado"><i />{lista.filter((a) => a.estado === 'observado').length} revisar</span>
-                <span className="semaforo-mini fuera_de_servicio"><i />{lista.filter((a) => a.estado === 'fuera_de_servicio').length} paradas</span>
+                <span className="semaforo-mini fuera_de_servicio"><i />{lista.filter((a) => a.estado === 'fuera_de_servicio').length} inoperativas</span>
               </div>
             </header>
             <p className="detalle-ayuda">Toca una máquina para ver su ficha completa:</p>

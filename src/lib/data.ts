@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Activo, Catalogo, EstadoActivo, EstadoFalla, Etapa, Falla, NuevaFalla, Perfil, Sistema } from './types'
+import type { Activo, Catalogo, Comentario, EstadoActivo, EstadoFalla, Etapa, Falla, NuevaFalla, Perfil, Sistema } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -288,6 +288,42 @@ export async function actualizarActivo(id: number, cambios: Partial<Activo>): Pr
     return
   }
   const { error } = await supabase.from('activos').update(cambios).eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+// ---------------------------------------------------------------------------
+// Comentarios de un reporte
+// ---------------------------------------------------------------------------
+const CLAVE_COMENTARIOS = 'exalmar-demo-comentarios'
+
+export async function listarComentarios(fallaId: number): Promise<Comentario[]> {
+  if (!supabase) return leer<Comentario[]>(CLAVE_COMENTARIOS, []).filter((c) => c.falla_id === fallaId)
+  const { data, error } = await supabase.from('falla_comentarios').select('*').eq('falla_id', fallaId).order('created_at')
+  if (error) throw new Error(error.message)
+  return data as Comentario[]
+}
+
+/** El nombre del autor lo pone la base de datos; en la demo se toma del perfil. */
+export async function comentar(fallaId: number, texto: string, quien: Perfil | null): Promise<Comentario> {
+  if (!supabase) {
+    const c: Comentario = {
+      id: Date.now(), falla_id: fallaId, texto, autor: quien?.nombre ?? quien?.email ?? null,
+      created_by: quien?.user_id ?? null, created_at: new Date().toISOString(),
+    }
+    guardar(CLAVE_COMENTARIOS, [...leer<Comentario[]>(CLAVE_COMENTARIOS, []), c])
+    return c
+  }
+  const { data, error } = await supabase.from('falla_comentarios').insert({ falla_id: fallaId, texto }).select().single()
+  if (error) throw new Error(error.message)
+  return data as Comentario
+}
+
+export async function borrarComentario(id: number): Promise<void> {
+  if (!supabase) {
+    guardar(CLAVE_COMENTARIOS, leer<Comentario[]>(CLAVE_COMENTARIOS, []).filter((c) => c.id !== id))
+    return
+  }
+  const { error } = await supabase.from('falla_comentarios').delete().eq('id', id)
   if (error) throw new Error(error.message)
 }
 

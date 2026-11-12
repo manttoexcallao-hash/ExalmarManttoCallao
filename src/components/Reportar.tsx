@@ -248,7 +248,7 @@ function Exito({ etapa, conMaquina, parada, onTerminar, onOtra, textoOtra }: { e
       <h2>¡Gracias! Reporte enviado</h2>
       <p>
         El encargado de <b>{etapa.nombre}</b> y el jefe ya pueden verlo.
-        {conMaquina && <> La máquina quedó marcada como <b>{parada ? 'malograda' : 'en observación'}</b>.</>}
+        {conMaquina && <> La máquina quedó marcada como <b>{parada ? 'inoperativa' : 'en observación'}</b>.</>}
       </p>
       <div className="modal-acciones centro-acciones">
         {onOtra && <button type="button" className="btn ghost" onClick={onOtra}>{textoOtra ?? 'Reportar otra'}</button>}

@@ -277,6 +277,75 @@ export const GUIAS: Record<string, Guia> = {
     periodico: ['Cambio de aceite del reductor.', 'Engrase de rodamientos.'],
     fallas: [{ sintoma: 'Ruido o temperatura alta', causa: 'Rodamiento dañado o falta de aceite.', queHacer: 'Reportar; revisar aceite y rodamientos.' }],
   },
+  tomafuerza: {
+    clave: 'tomafuerza',
+    nombre: 'Toma de fuerza (PTO)',
+    animacion: 'motor',
+    queHace: 'Conecta el motor diésel con la bomba de vacío o el compresor: es el "embrague" que deja pasar o corta la fuerza del motor.',
+    comoFunciona: 'Va montada en el volante del motor. Al accionar la palanca, unas placas de embrague se aprietan y transmiten el giro al eje de salida, que mueve el equipo por medio de un acople o fajas.',
+    partes: ['Placas de embrague (orgánicas o sinterizadas)', 'Palanca de accionamiento', 'Eje de salida', 'Rodamientos', 'Carcasa'],
+    diario: ['Embragar solo con el motor en baja velocidad.', 'Escuchar ruidos al embragar y revisar que no patine.'],
+    periodico: ['Engrasar rodamientos y el mecanismo de la palanca.', 'Ajustar el embrague según el manual del fabricante.', 'Revisar desgaste de placas.'],
+    fallas: [
+      { sintoma: 'Patina o se calienta', causa: 'Embrague desajustado o placas gastadas.', queHacer: 'Reportar para ajustar o cambiar placas; no forzar con carga.' },
+      { sintoma: 'Ruido en el eje', causa: 'Rodamiento seco o dañado.', queHacer: 'Engrasar; si sigue, programar cambio de rodamiento.' },
+    ],
+  },
+  filtroCoalescente: {
+    clave: 'filtroCoalescente',
+    nombre: 'Filtro coalescente',
+    animacion: 'tanque',
+    queHace: 'Limpia el aire comprimido: atrapa el aceite y el agua que salen del compresor para que no lleguen a las válvulas ni a los tanques.',
+    comoFunciona: 'El aire pasa por un cartucho de fibras muy finas donde las gotitas de aceite y agua se juntan (coalescen), se hacen más grandes, caen al fondo y se purgan.',
+    partes: ['Carcasa', 'Cartucho coalescente', 'Purga (manual o automática)', 'Manómetro diferencial'],
+    diario: ['Purgar el agua y el aceite acumulados.', 'Mirar el manómetro: si la diferencia de presión sube, el cartucho se está tapando.'],
+    periodico: ['Cambiar el cartucho según horas de uso o por diferencia de presión.'],
+    fallas: [{ sintoma: 'Sale aceite o agua por las válvulas neumáticas', causa: 'Cartucho saturado o purga tapada.', queHacer: 'Purgar y cambiar el cartucho.' }],
+  },
+  intercambiador: {
+    clave: 'intercambiador',
+    nombre: 'Intercambiador de calor',
+    animacion: 'tanque',
+    queHace: 'Enfría el aceite del compresor usando agua, para que el compresor no se recaliente.',
+    comoFunciona: 'El aceite caliente pasa por dentro de tubos o placas y el agua fría por fuera; el calor pasa del aceite al agua sin que se mezclen.',
+    partes: ['Haz de tubos o placas', 'Entrada y salida de aceite', 'Entrada y salida de agua', 'Empaquetaduras'],
+    diario: ['Ver la temperatura del aceite del compresor.', 'Revisar que no haya fugas.'],
+    periodico: ['Limpiar los tubos del lado del agua (sales y suciedad del mar).', 'Cambiar empaquetaduras si gotean.'],
+    fallas: [{ sintoma: 'El compresor se calienta', causa: 'Tubos sucios o poco caudal de agua.', queHacer: 'Revisar el paso de agua y programar limpieza.' }],
+  },
+  tanqueTransferencia: {
+    clave: 'tanqueTransferencia',
+    nombre: 'Tanque de transferencia',
+    animacion: 'tanque',
+    queHace: 'Recibe la mezcla de pescado y agua succionada del barco y luego la empuja con aire hacia la planta.',
+    comoFunciona: 'Trabaja por ciclos: primero se le hace vacío y se llena desde el manguerón; luego se cierra, se le mete aire a presión y la mezcla sale por la tubería. Los tanques A, B y C se turnan para que el envío no se detenga.',
+    partes: ['Cuerpo del tanque', 'Válvulas neumáticas de entrada y salida', 'Sensores de nivel', 'Manhole (tapa de inspección)'],
+    diario: ['Revisar que las válvulas abran y cierren a tiempo.', 'Ver que no haya fugas de aire o de mezcla.'],
+    periodico: ['Inspección interna (desgaste y corrosión).', 'Cambio de empaquetaduras y revisión de válvulas.'],
+    fallas: [{ sintoma: 'El ciclo se queda trabado', causa: 'Válvula neumática que no cierra o sensor de nivel sucio.', queHacer: 'Revisar aire de mando y sensor; avisar a mantenimiento.' }],
+  },
+  tanqueAire: {
+    clave: 'tanqueAire',
+    nombre: 'Tanque de aire (pulmón)',
+    animacion: 'tanque',
+    queHace: 'Guarda aire comprimido para mover las válvulas neumáticas sin que la presión baje de golpe.',
+    comoFunciona: 'El compresor lo llena; las válvulas toman aire de ahí cada vez que abren o cierran. Tiene válvula de seguridad por si la presión sube demasiado.',
+    partes: ['Tanque', 'Válvula de seguridad', 'Manómetro', 'Purga de agua'],
+    diario: ['Purgar el agua del fondo.', 'Ver la presión en el manómetro.'],
+    periodico: ['Probar la válvula de seguridad.', 'Inspección del tanque (es un recipiente a presión).'],
+    fallas: [{ sintoma: 'Baja la presión', causa: 'Fuga en uniones o purga abierta.', queHacer: 'Buscar la fuga con agua jabonosa y ajustar.' }],
+  },
+  tolvin: {
+    clave: 'tolvin',
+    nombre: 'Tolvín de alimentación',
+    animacion: 'tolva',
+    queHace: 'Recibe el pescado de los colectores y lo entrega parejo a la bomba Lamella.',
+    comoFunciona: 'Es un embudo de acero inoxidable sobre la bomba; mantiene un nivel de pescado para que la bomba no trabaje en vacío.',
+    partes: ['Embudo de acero inoxidable', 'Sensor de nivel', 'Estructura'],
+    diario: ['Vigilar el nivel: ni vacío ni rebalsando.', 'Retirar objetos extraños antes de que lleguen a la bomba.'],
+    periodico: ['Revisar planchas y uniones.'],
+    fallas: [{ sintoma: 'Rebalsa', causa: 'La bomba se paró o va más lenta que los colectores.', queHacer: 'Parar los colectores y avisar.' }],
+  },
   generico: {
     clave: 'generico',
     nombre: 'Equipo',
@@ -300,14 +369,19 @@ export function guiaDe(a: Activo, codigoSistema?: string): Guia {
   if (/transportador paletas|rastra/.test(f + d)) return GUIAS.rastra
   if (/pre tolva|pretolva/.test(d)) return GUIAS.pretolva
   if (/tolva pesaje|balanza/.test(d + f)) return GUIAS.tolvaPesaje
+  if (/tolva \/ bomba lamella|tolvin/.test(d)) return GUIAS.tolvin
   if (/bomba lamella|lamella/.test(d)) return GUIAS.bombaLamella
   if (/tobogan/.test(f)) return GUIAS.tobogan
   if (/poza almacenamiento/.test(f)) return GUIAS.poza
   if (/transportador helicoidal/.test(f)) return /extraer|poza n/.test(d) && codigoSistema !== 'TMECA' ? GUIAS.extractor : GUIAS.colector
   if (/motor combustion/.test(f)) return GUIAS.motorCombustion
-  if (/tomafuerza/.test(f)) return GUIAS.motor
-  if (/compresor|bomba vacio|filtro|intercambiador/.test(f)) return GUIAS.compresor
+  if (/tomafuerza/.test(f)) return GUIAS.tomafuerza
+  if (/filtro/.test(f)) return GUIAS.filtroCoalescente
+  if (/intercambiador/.test(f)) return GUIAS.intercambiador
+  if (/compresor|bomba vacio/.test(f)) return GUIAS.compresor
   if (/mangu/.test(f)) return GUIAS.manguera
+  if (/tanque/.test(f) && codigoSistema === 'TRAMP') return GUIAS.tanqueTransferencia
+  if (/tanque/.test(f) && codigoSistema === 'SINEU') return GUIAS.tanqueAire
   if (/tanque|hidroforo/.test(f)) return GUIAS.tanque
   if (/tablero|variador|estabilizador/.test(f)) return GUIAS.tablero
   if (/motor|reductor/.test(f)) return GUIAS.motor

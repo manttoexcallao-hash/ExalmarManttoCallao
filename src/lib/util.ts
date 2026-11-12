@@ -74,7 +74,7 @@ export function iconoFamilia(familia: string | null): NombreIcono {
 export const ESTADOS: Record<EstadoActivo, { texto: string; corto: string; ayuda: string }> = {
   operativo: { texto: 'Funciona bien', corto: 'Bien', ayuda: 'La máquina trabaja normal.' },
   observado: { texto: 'En observación', corto: 'Revisar', ayuda: 'Funciona, pero algo no está bien y hay que vigilarla.' },
-  fuera_de_servicio: { texto: 'Malograda', corto: 'Parada', ayuda: 'No funciona. Necesita reparación.' },
+  fuera_de_servicio: { texto: 'Inoperativo', corto: 'Inoperativo', ayuda: 'No funciona. Necesita reparación.' },
 }
 
 export const ROLES: Record<Rol, { nombre: string; que: string }> = {

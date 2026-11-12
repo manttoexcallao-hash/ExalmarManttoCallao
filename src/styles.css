@@ -233,10 +233,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .flujo-lienzo.ajustado .flujo-svg { min-width: 1150px; }
 .flujo-lienzo.grande .flujo-svg { width: 2200px; }
 .carril { stroke: none; }
-.carril.c1 { fill: #eef4fa; } .carril.c2 { fill: #fdf6e7; } .carril.c3 { fill: #eaf6fc; }
+.carril.c1 { fill: #eef4fa; } .carril.c2 { fill: #fdf6e7; } .carril.c3 { fill: #eaf6fc; } .carril.c4 { fill: #f1f7ef; }
 .carril-titulo { font-size: 24px; font-weight: 800; fill: var(--navy); }
 .carril-etiqueta .pill { stroke-width: 2.5; }
-.pill.c1 { fill: #fff; stroke: #c4d6e8; } .pill.c2 { fill: #fff; stroke: #ecd6a8; } .pill.c3 { fill: #fff; stroke: #b9def0; }
+.pill.c4 { fill: #fff; stroke: #bcd9b3; } .pill.c1 { fill: #fff; stroke: #c4d6e8; } .pill.c2 { fill: #fff; stroke: #ecd6a8; } .pill.c3 { fill: #fff; stroke: #b9def0; }
 .flecha-texto { font-size: 20px; font-weight: 800; paint-order: stroke; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; }
 .t-pescado { fill: #1d5280; } .t-liquido { fill: #9c6a0c; } .t-aceite { fill: #6e4800; } .t-agua { fill: #1d7fb0; } .t-vapor { fill: #b13a30; }
 .nodo-etapa { transition: opacity .2s; }
@@ -818,3 +818,37 @@ select { font: inherit; padding: .5rem .7rem; border: 2px solid var(--borde); bo
 .tile.rojo { border-color: #f2c4bd; background: var(--rojo-claro); } .tile.rojo b { color: var(--rojo); }
 label.buscador { flex-direction: row; font-weight: 400; }
 .tf-linea li b { font-size: .92rem; }
+
+/* comentarios del reporte */
+.comentarios { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+.com-panel { width: 100%; background: #f7f9fb; border-radius: 12px; padding: .7rem .8rem; display: grid; gap: .6rem; animation: aparecer .2s ease-out; }
+.com-panel > .muted { margin: 0; }
+.com-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.com-lista li { background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: .5rem .7rem; }
+.com-lista p { margin: .2rem 0 0; white-space: pre-wrap; }
+.com-cab { display: flex; align-items: center; gap: .5rem; }
+.com-cab b { color: var(--navy); }
+.com-cab small { color: var(--muted); }
+.com-borrar { margin-left: auto; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: .2rem; border-radius: 6px; }
+.com-borrar:hover { color: var(--rojo); background: var(--rojo-claro); }
+.com-form { display: grid; gap: .4rem; justify-items: start; }
+.com-form label { width: 100%; }
+
+/* flujograma: sección CHD / CHI */
+.chd-caja { fill: #fff; stroke: #6aa65a; stroke-width: 3; stroke-dasharray: 12 8; }
+.chi-caja { fill: #fff; stroke: #c4d6e8; stroke-width: 2.5; }
+.chd-titulo { font-size: 24px; font-weight: 800; fill: var(--navy); }
+.chd-txt { font-size: 19px; fill: #33424f; }
+.chd-neg { font-weight: 800; fill: var(--navy); }
+.chd-pill { fill: #eaf5e6; stroke: #6aa65a; stroke-width: 2; }
+.chd-pill-txt { font-size: 16px; font-weight: 800; fill: #3d7a2f; }
+
+/* menú superior en una sola fila en laptops */
+@media (min-width: 901px) and (max-width: 1500px) {
+  .topbar { gap: .6rem; }
+  .topbar nav { gap: 0; }
+  .topbar nav a { padding: .45rem .5rem; font-size: .88rem; gap: .3rem; }
+  .txt-ayuda { display: none; }
+  .chip-usuario > span { max-width: 160px; }
+  .marca small { display: none; }
+}

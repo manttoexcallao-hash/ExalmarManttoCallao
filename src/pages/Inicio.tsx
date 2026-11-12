@@ -202,7 +202,7 @@ function PanelJefe() {
                   <BarraEstado conteo={c} />
                   <span className="viaje-pie">
                     {lista.length} máquinas
-                    {c.fuera_de_servicio > 0 && <span className="badge rojo">{c.fuera_de_servicio} paradas</span>}
+                    {c.fuera_de_servicio > 0 && <span className="badge rojo">{c.fuera_de_servicio} inoperativas</span>}
                     {c.observado > 0 && <span className="badge warn">{c.observado} revisar</span>}
                   </span>
                 </Link>
@@ -262,7 +262,7 @@ function BarraEstado({ conteo }: { conteo: Conteo }) {
   const total = conteo.operativo + conteo.observado + conteo.fuera_de_servicio
   if (!total) return <span className="barra-estado vacia" />
   return (
-    <span className="barra-estado" role="img" aria-label={`${conteo.operativo} bien, ${conteo.observado} en observación, ${conteo.fuera_de_servicio} malogradas`}>
+    <span className="barra-estado" role="img" aria-label={`${conteo.operativo} bien, ${conteo.observado} en observación, ${conteo.fuera_de_servicio} inoperativas`}>
       {ORDEN_ESTADOS.map((e) => conteo[e] > 0 && <span key={e} className={e} style={{ flex: conteo[e] }} />)}
     </span>
   )

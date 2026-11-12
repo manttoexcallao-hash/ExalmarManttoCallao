@@ -96,3 +96,13 @@ export interface Catalogo {
   sistemas: Sistema[]
   activos: Activo[]
 }
+
+/** Comentario dentro de un reporte (explica qué sucedió, qué se revisó, etc.). */
+export interface Comentario {
+  id: number
+  falla_id: number
+  texto: string
+  autor: string | null
+  created_by: string | null
+  created_at: string
+}
