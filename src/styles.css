@@ -910,3 +910,5 @@ label.buscador { flex-direction: row; font-weight: 400; }
   .ingreso-lado .roles-lista { gap: .6rem; }
 }
 .campo { display: flex; flex-direction: column; gap: .3rem; }
+.tf-contacto { align-items: center; }
+.tf-quien { display: inline-flex; align-items: center; gap: .3rem; color: var(--navy); margin-right: .2rem; }

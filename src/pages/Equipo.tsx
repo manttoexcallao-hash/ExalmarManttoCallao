@@ -103,7 +103,7 @@ function FilaPersona({
         <Icono nombre={p.rol ? ICONO_ROL[p.rol] : 'reloj'} tam={26} />
         <span>
           <input aria-label="Nombre" className="nombre-input" value={nombre} onChange={(e) => setNombre(e.target.value)} disabled={esYo} />
-          <small>{p.email ?? 'Solo con celular'}{esYo ? ' · tú' : ''}</small>
+          <small>{p.email ?? '—'}{esYo ? ' · tú' : ''}</small>
         </span>
         {!p.rol && <span className="badge warn">Sin acceso</span>}
       </div>

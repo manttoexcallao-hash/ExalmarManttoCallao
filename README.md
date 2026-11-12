@@ -20,7 +20,7 @@ Stack: **Vite + React + TypeScript** (frontend en Vercel) y **Supabase** (Postgr
 | **Trabajador interno** (`trabajador`) | Solo **reporta fallas**: elige el **área** y cuenta qué pasó (nota de voz, marcando, escribiendo o dictando). La **máquina es opcional**. Ve **Mis reportes** y en qué van. |
 | Sin acceso | Ve un aviso para pedir acceso al jefe. |
 
-**Cuentas:** cualquiera se registra en **Crear cuenta** (nombre, celular y contraseña; el correo es opcional) y entra al instante como trabajador interno, sin confirmar nada. Se ingresa con **correo o celular**, y la sesión queda guardada en el equipo (la próxima vez entra directo). Cada reporte guarda solo **quién lo hizo, su celular y su correo**.
+**Cuentas:** cualquiera se registra en **Crear cuenta** (nombre, correo, celular y contraseña) y entra al instante como trabajador interno, sin confirmar nada. Se ingresa con el **correo** y la sesión queda guardada en el equipo (la próxima vez entra directo). El **celular** es para contactar: cada reporte muestra el **nombre y el número** de quien lo hizo, con botones para llamar o escribir por WhatsApp.
 
 | Pantalla | Para qué sirve |
 |---|---|
@@ -47,7 +47,7 @@ Toda la base de datos (tablas, roles, seguridad RLS, notas de voz en Storage, hi
 
 1. Crea el proyecto en https://supabase.com con la cuenta de la empresa.
 2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**. Al final debe mostrar `11 etapas · 44 sistemas · 315 activos · bucket_voz 1`. Se puede ejecutar de nuevo sin duplicar ni borrar nada (también actualiza una base ya creada).
-3. **Una sola vez:** **Authentication › Sign In / Providers › Email** › desactiva **Confirm email** › Save. Así nadie tiene que confirmar su correo nunca (y se puede crear cuenta solo con celular).
+3. **Una sola vez:** **Authentication › Sign In / Providers › Email** › desactiva **Confirm email** › Save. Así nadie tiene que confirmar su correo.
 4. **Cuentas con rol automático:** `jefe@exalmar.com` (jefe), `recepcion@exalmar.com` y `descarga@exalmar.com` (encargados). Si ya existen reciben su rol al correr el SQL; si se crean después, lo reciben solas. Para más jefes, agrégalos en `privado.roles_iniciales` o desde la pantalla Equipo.
 5. En **Project Settings › API**, copia el `Project URL` y la `anon public key`.
 

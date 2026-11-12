@@ -89,7 +89,7 @@ create index if not exists perfiles_etapa_idx on perfiles(etapa_id);
 alter table perfiles add column if not exists celular text;
 alter table perfiles drop constraint if exists perfiles_rol_check;
 alter table perfiles add constraint perfiles_rol_check check (rol in ('admin','delegado','trabajador'));
-create unique index if not exists perfiles_celular_uidx on perfiles(celular) where celular is not null;
+drop index if exists perfiles_celular_uidx;  -- el celular es para contactar; no tiene que ser único
 
 create table if not exists fallas (
   id              bigint generated always as identity primary key,
@@ -276,17 +276,13 @@ declare
   v_etapa bigint;
   v_rol   text;
 begin
-  if v_cel is not null and exists (select 1 from public.perfiles where celular = v_cel) then
-    v_cel := null; -- ese celular ya lo usa otra cuenta
-  end if;
   select * into v_ini from privado.roles_iniciales where email = lower(new.email);
   select id into v_etapa from public.etapas where codigo = v_ini.etapa_codigo;
   v_rol := coalesce(v_ini.rol, 'trabajador');
   if v_rol = 'delegado' and v_etapa is null then v_rol := 'trabajador'; end if;
   insert into public.perfiles (user_id, email, nombre, celular, rol, etapa_id)
   values (
-    -- quien se registra sin correo recibe uno interno (<celular>@celular.exalmar-mantenimiento.app) que no se muestra
-    new.id, case when new.email like '%@celular.exalmar-mantenimiento.app' then null else new.email end,
+    new.id, new.email,
     coalesce(nullif(trim(new.raw_user_meta_data->>'nombre'), ''), v_ini.nombre, v_cel, split_part(new.email, '@', 1)),
     v_cel, v_rol, case when v_rol = 'delegado' then v_etapa end
   )
@@ -297,15 +293,8 @@ revoke all on function privado.crear_perfil() from public, anon, authenticated;
 drop trigger if exists al_crear_usuario on auth.users;
 create trigger al_crear_usuario after insert on auth.users for each row execute function privado.crear_perfil();
 
--- Ingresar con el celular: la app pide el correo que corresponde a ese número y entra con la
--- contraseña de siempre. Solo devuelve el correo si el número existe (no lista usuarios).
-create or replace function public.correo_de_celular(p_celular text) returns text
-language sql stable security definer set search_path = '' as $$
-  select u.email from public.perfiles p join auth.users u on u.id = p.user_id
-   where p.celular = privado.normalizar_celular(p_celular) limit 1
-$$;
-revoke all on function public.correo_de_celular(text) from public;
-grant execute on function public.correo_de_celular(text) to anon, authenticated;
+-- Se ingresa solo con correo; el celular sirve para contactar a quien reporta.
+drop function if exists public.correo_de_celular(text);
 
 -- Cada reporte guarda solo quién lo hizo (nombre, celular y correo de su cuenta)
 create or replace function privado.falla_completar() returns trigger

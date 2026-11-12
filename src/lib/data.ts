@@ -71,52 +71,39 @@ export function normalizarCelular(t: string) {
 // ---------------------------------------------------------------------------
 // Sesión
 // ---------------------------------------------------------------------------
-/** Entra con correo o con número de celular. */
-export async function ingresarCon(usuario: string, password: string): Promise<string | null> {
-  const u = usuario.trim()
+/** Entra con correo y contraseña. */
+export async function ingresarCon(correo: string, password: string): Promise<string | null> {
+  const email = correo.trim().toLowerCase()
   if (!supabase) {
-    const p = listarPerfilesDemo().find((x) => x.email === u.toLowerCase() || (x.celular && x.celular === normalizarCelular(u)))
-    if (!p) throw new Error('No encontramos ese correo o celular.')
+    const p = listarPerfilesDemo().find((x) => x.email === email)
+    if (!p) throw new Error('No encontramos una cuenta con ese correo.')
     return p.user_id
   }
-  let email = u
-  if (!u.includes('@')) {
-    const { data, error } = await supabase.rpc('correo_de_celular', { p_celular: u })
-    if (error || !data) throw new Error('No encontramos una cuenta con ese celular.')
-    email = data as string
-  }
   const { error } = await supabase.auth.signInWithPassword({ email, password })
-  if (error) throw new Error('Correo/celular o contraseña incorrectos.')
+  if (error) throw new Error('Correo o contraseña incorrectos.')
   return null
 }
 
 export interface DatosRegistro {
   nombre: string
   celular: string
-  /** opcional: sin correo se usa uno interno basado en el celular */
   email: string
   password: string
 }
-
-/** Dominio interno para cuentas que solo tienen celular (no se muestra ni recibe correos). */
-export const DOMINIO_SOLO_CELULAR = 'celular.exalmar-mantenimiento.app'
 
 /** Crea la cuenta y entra de una vez. Queda como trabajador interno (solo reporta). */
 export async function registrarse(d: DatosRegistro): Promise<string | null> {
   const celular = normalizarCelular(d.celular)
   if (celular.length !== 9) throw new Error('Escribe tu celular de 9 dígitos.')
-  const correo = d.email.trim().toLowerCase()
+  const email = d.email.trim().toLowerCase()
+  if (!email.includes('@')) throw new Error('Escribe tu correo.')
   if (!supabase) {
     const todos = listarPerfilesDemo()
-    if (correo && todos.some((p) => p.email === correo)) throw new Error('Ese correo ya tiene cuenta. Entra con él.')
-    if (todos.some((p) => p.celular === celular)) throw new Error('Ese celular ya tiene cuenta. Entra con él.')
-    const nuevo: Perfil = { user_id: `demo-${Date.now()}`, email: correo || null, nombre: d.nombre.trim(), celular, rol: 'trabajador', etapa_id: null }
+    if (todos.some((p) => p.email === email)) throw new Error('Ese correo ya tiene cuenta. Entra con él.')
+    const nuevo: Perfil = { user_id: `demo-${Date.now()}`, email, nombre: d.nombre.trim(), celular, rol: 'trabajador', etapa_id: null }
     guardar('exalmar-demo-perfiles', [...todos, nuevo])
     return nuevo.user_id
   }
-  const { data: libre } = await supabase.rpc('correo_de_celular', { p_celular: celular })
-  if (libre) throw new Error('Ese celular ya tiene cuenta. Entra con él.')
-  const email = correo || `${celular}@${DOMINIO_SOLO_CELULAR}`
   const { data, error } = await supabase.auth.signUp({
     email,
     password: d.password,
@@ -178,10 +165,7 @@ export async function actualizarPerfil(userId: string, cambios: Partial<Perfil>)
     return
   }
   const { error } = await supabase.from('perfiles').update(cambios).eq('user_id', userId)
-  if (error) {
-    if (/perfiles_celular/.test(error.message)) throw new Error('Ese celular ya lo usa otra persona.')
-    throw new Error(error.message)
-  }
+  if (error) throw new Error(error.message)
 }
 
 // ---------------------------------------------------------------------------

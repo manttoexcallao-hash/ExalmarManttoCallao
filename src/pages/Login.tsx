@@ -108,19 +108,22 @@ function Formulario({ modo }: { modo: Modo }) {
   return (
     <form className="form ingreso-form" onSubmit={enviar}>
       {modo === 'entrar' ? (
-        <label>Correo o número de celular
-          <input name="usuario" required autoComplete="username" inputMode="email" autoCapitalize="none" placeholder="987654321 o nombre@correo.com" />
+        <label>Correo
+          <input name="usuario" type="email" required autoComplete="email" autoCapitalize="none" placeholder="nombre@correo.com" />
         </label>
       ) : (
         <>
           <label>Nombre y apellido<input name="nombre" required autoComplete="name" placeholder="Ej.: Juan Pérez" /></label>
-          <label>Celular<input name="celular" required type="tel" inputMode="tel" autoComplete="tel" placeholder="987654321" pattern="[0-9 +]{9,15}" /></label>
-          <label><span>Correo <small className="muted">(opcional)</small></span><input name="email" type="email" autoComplete="email" autoCapitalize="none" placeholder="Si no tienes, déjalo vacío" /></label>
+          <label>Correo<input name="email" type="email" required autoComplete="email" autoCapitalize="none" placeholder="nombre@correo.com" /></label>
+          <label>
+            <span>Celular <small className="muted">(para que te contacten rápido cuando reportes)</small></span>
+            <input name="celular" required type="tel" inputMode="tel" autoComplete="tel" placeholder="987654321" pattern="[0-9 +]{9,15}" />
+          </label>
         </>
       )}
       {campoClave}
       {modo === 'crear' && (
-        <p className="muted nota-txt">Entras al instante como <b>{ROLES.trabajador.nombre}</b>, sin confirmar nada. Luego ingresas con tu celular.</p>
+        <p className="muted nota-txt">Entras al instante como <b>{ROLES.trabajador.nombre}</b>, sin confirmar nada. Cuando reportes una falla, el encargado verá tu nombre y tu celular.</p>
       )}
       {error && <div className="alerta" role="alert">{error}</div>}
       <button type="submit" className="btn grande ancho" disabled={enviando}>

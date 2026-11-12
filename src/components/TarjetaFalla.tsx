@@ -127,12 +127,16 @@ function LineaSeguimiento({ f }: { f: Falla }) {
   )
 }
 
+/** Quién reportó, con su número para llamarle o escribirle al instante. */
 function Contacto({ f, activo }: { f: Falla; activo?: Activo }) {
-  if (!f.reportado_celular) return <span className="muted">{f.reportado_email ?? ''}</span>
+  const quien = <span className="tf-quien"><Icono nombre="persona" tam={15} /> <b>{f.reportado_por ?? 'Sin nombre'}</b></span>
+  if (!f.reportado_celular) return <span className="tf-contacto">{quien}<span className="muted">{f.reportado_email ?? ''}</span></span>
   const mensaje = `Hola ${f.reportado_por ?? ''}, sobre tu reporte de ${activo ? titulo(activo) : 'la máquina'}: `
+  const numero = f.reportado_celular.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')
   return (
     <span className="tf-contacto">
-      <a className="btn ghost chico" href={`tel:+51${f.reportado_celular}`}><Icono nombre="telefono" tam={15} /> {f.reportado_celular}</a>
+      {quien}
+      <a className="btn ghost chico" href={`tel:+51${f.reportado_celular}`} aria-label={`Llamar a ${f.reportado_por ?? 'quien reportó'}`}><Icono nombre="telefono" tam={15} /> {numero}</a>
       <a className="btn ghost chico wsp" href={enlaceWhatsapp(f.reportado_celular, mensaje)} target="_blank" rel="noreferrer">WhatsApp</a>
     </span>
   )
