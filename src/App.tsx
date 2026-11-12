@@ -44,10 +44,10 @@ function Encabezado({ onAyuda }: { onAyuda: () => void }) {
   if (!perfil?.rol) return null
   return (
     <header className="topbar">
-      <Link to="/" className="marca">
-        <span className="logo"><Icono nombre="gota" tam={20} /></span>
+      <Link to="/" className="marca" aria-label="Inicio: Pesquera Exalmar, Planta Callao">
+        <span className="logo-barra"><img src="/logo-exalmar.png" alt="Pesquera Exalmar" width="93" height="30" /></span>
         <span>
-          <strong>Exalmar</strong> · Planta Callao
+          Planta Callao
           <small>Cuidado de máquinas</small>
         </span>
       </Link>

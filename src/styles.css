@@ -852,3 +852,61 @@ label.buscador { flex-direction: row; font-weight: 400; }
   .chip-usuario > span { max-width: 160px; }
   .marca small { display: none; }
 }
+
+/* =====================================================================
+   Ingreso (login) con logo: celular primero el formulario
+   ===================================================================== */
+.ingreso { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); background: var(--fondo); }
+.ingreso-lado { background: linear-gradient(160deg, var(--navy) 0%, #0f2f4b 60%, #11585e 100%); color: #fff; padding: 3rem clamp(1.5rem, 5vw, 4rem); display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; }
+.ingreso-lado-txt { margin: auto 0; display: grid; gap: 1rem; }
+.ingreso-lado h1 { color: #fff; font-size: clamp(1.9rem, 3.4vw, 2.7rem); margin: 0; }
+.ingreso-lado p { font-size: 1.1rem; opacity: .9; max-width: 44ch; margin: 0; }
+.ingreso-credito { opacity: .7; font-size: .85rem; }
+.ingreso-credito.movil { display: none; }
+.ingreso-caja { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2.5rem clamp(1rem, 4vw, 3rem); gap: 1rem; }
+.ingreso-tarjeta { width: 100%; max-width: 440px; background: var(--papel); border: 1px solid var(--borde); border-radius: 22px; padding: 1.6rem 1.6rem 1.2rem; box-shadow: 0 12px 40px rgba(19, 58, 96, .1); animation: aparecer .35s ease-out; }
+.ingreso-marca { display: flex; align-items: center; gap: .9rem; padding-bottom: 1.1rem; margin-bottom: 1.1rem; border-bottom: 1px solid var(--borde); }
+.ingreso-marca img { width: 150px; height: auto; display: block; }
+.ingreso-marca div { display: flex; flex-direction: column; line-height: 1.15; border-left: 2px solid var(--borde); padding-left: .9rem; }
+.ingreso-marca b { color: var(--navy); font-size: 1.05rem; }
+.ingreso-marca small { color: var(--muted); font-size: .9rem; }
+.ingreso-form { gap: .9rem; }
+.ingreso-form input { font-size: 16px; } /* 16px: el iPhone no hace zoom al escribir */
+.btn.ancho { width: 100%; justify-content: center; }
+.campo-clave { position: relative; display: block; }
+.campo-clave input { width: 100%; padding-right: 4.8rem; }
+.ver-clave { position: absolute; right: .4rem; top: 50%; transform: translateY(-50%); border: 0; background: #eef2f6; color: var(--navy); font-weight: 800; font-size: .82rem; padding: .35rem .65rem; border-radius: 8px; cursor: pointer; }
+.demo-plegable { margin-top: 1rem; border-top: 1px dashed var(--borde); padding-top: .8rem; }
+.demo-plegable > summary { cursor: pointer; color: var(--muted); font-weight: 700; font-size: .92rem; }
+.demo-plegable .demo-usuario { padding: .6rem .8rem; }
+.ingreso-roles-movil { display: none; }
+.ingreso .roles-lista { margin: .4rem 0 0; }
+
+/* logo en la barra superior de la app */
+.logo-barra { background: #fff; border-radius: 10px; padding: 4px 8px; display: grid; place-items: center; }
+.logo-barra img { height: 30px; width: auto; display: block; }
+
+@media (max-width: 860px) {
+  .ingreso { grid-template-columns: 1fr; align-content: start; }
+  .ingreso-lado { display: none; }
+  .ingreso-caja { justify-content: flex-start; padding: max(1rem, env(safe-area-inset-top)) 1rem 2rem; }
+  .ingreso-tarjeta { padding: 1.2rem 1.1rem 1rem; border-radius: 18px; box-shadow: 0 6px 24px rgba(19, 58, 96, .08); }
+  .ingreso-marca { flex-direction: column; text-align: center; gap: .5rem; padding-bottom: .9rem; margin-bottom: .9rem; }
+  .ingreso-marca img { width: 170px; }
+  .ingreso-marca div { border-left: 0; padding-left: 0; }
+  .ingreso-roles-movil { display: block; width: 100%; max-width: 440px; background: var(--papel); border: 1px solid var(--borde); border-radius: 16px; padding: .8rem 1rem; }
+  .ingreso-roles-movil > summary { cursor: pointer; font-weight: 800; color: var(--navy); display: flex; align-items: center; gap: .4rem; }
+  .ingreso-roles-movil p { margin: .7rem 0 0; color: var(--muted); }
+  .ingreso-roles-movil .roles-lista li { background: #f4f7fa; color: var(--texto); }
+  .ingreso-roles-movil .roles-lista svg { color: var(--teal); flex-shrink: 0; }
+  .ingreso-credito.movil { display: block; color: var(--muted); text-align: center; }
+  .logo-barra img { height: 26px; }
+}
+
+.nota-txt { margin: 0; font-size: .9rem; line-height: 1.45; }
+@media (min-width: 861px) {
+  .ingreso-lado { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto; padding-block: 2.2rem; gap: 1rem; }
+  .ingreso-lado .roles-lista li { padding: .7rem .9rem; }
+  .ingreso-lado .roles-lista { gap: .6rem; }
+}
+.campo { display: flex; flex-direction: column; gap: .3rem; }

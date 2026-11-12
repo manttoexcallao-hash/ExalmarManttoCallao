@@ -78,6 +78,12 @@ Supabase pausa los proyectos gratuitos cuando pasan unos 7 días sin actividad, 
 
 Si el proyecto llegara a pausarse igual, se reactiva desde el panel de Supabase con **Restore project**, sin perder datos.
 
+## Logo y vista previa del link
+
+- El logo de Pesquera Exalmar está en `public/logo-exalmar.png` (barra superior y pantalla de ingreso); el ícono de la pestaña y del celular, en `public/favicon.png` y `public/apple-touch-icon.png`.
+- Al compartir el link por WhatsApp, Teams, Facebook o LinkedIn sale la imagen `public/og-exalmar.png` con el logo. En Vercel la dirección completa se pone sola; si usan un dominio propio, agreguen la variable `VITE_SITE_URL` (ej. `https://mantenimiento.exalmar.com.pe`) y hagan Redeploy.
+- WhatsApp guarda la vista previa un tiempo: si ya compartieron el link antes, la imagen nueva puede tardar en aparecer.
+
 ## Base de datos: un solo archivo
 
 Todo vive en **`supabase/exalmar_setup.sql`** (tablas, seguridad, notas de voz y los 315 activos). Si hay que cambiar algo de la base de datos o agregar máquinas, se edita **ese mismo archivo** y se vuelve a correr en el SQL Editor: no borra ni duplica nada. Los datos de la versión demo están en `src/data/seed.json`.
