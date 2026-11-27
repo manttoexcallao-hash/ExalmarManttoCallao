@@ -328,9 +328,20 @@ export async function subirAudio(blob: Blob, userId: string): Promise<string> {
     return clave
   }
   const ruta = `${userId}/${nombre}`
-  const { error } = await supabase.storage.from(BUCKET_VOZ).upload(ruta, blob, { contentType: blob.type || 'audio/webm' })
-  if (error) throw new Error(`No se pudo subir la nota de voz: ${error.message}`)
-  return ruta
+  // la nota de voz es lo principal del reporte: con mala señal en planta se reintenta antes de rendirse
+  let ultimo = ''
+  for (let intento = 1; intento <= 3; intento++) {
+    const { error } = await supabase.storage.from(BUCKET_VOZ).upload(ruta, blob, { contentType: blob.type || 'audio/webm', upsert: true })
+    if (!error) return ruta
+    ultimo = error.message
+    if (/bucket not found/i.test(ultimo)) break // falta configurar el almacenamiento: reintentar no sirve
+    await new Promise((r) => setTimeout(r, intento * 1500))
+  }
+  throw new Error(
+    /bucket not found/i.test(ultimo)
+      ? 'No se pudo guardar la nota de voz: falta activar el almacenamiento de audios en el sistema. Avisa al administrador. Mientras tanto puedes mandar solo el texto.'
+      : 'No se pudo subir la nota de voz (revisa tu señal o el wifi). Tu audio sigue aquí: vuelve a intentarlo o manda solo el texto.',
+  )
 }
 
 const cacheUrls = new Map<string, string>()

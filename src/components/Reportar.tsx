@@ -64,17 +64,21 @@ export function FormReporte({
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [hecho, setHecho] = useState(false)
+  /** el audio no subió: se puede reintentar o mandar solo lo escrito */
+  const [audioFallo, setAudioFallo] = useState(false)
+  const [sinAudio, setSinAudio] = useState(false)
 
   const grupos = activoFijo ? [] : gruposDeMaquinas(etapa, sistemasDe, activosDe)
   const activo = activoFijo ?? grupos.flatMap((g) => g.maquinas).find((a) => a.id === d.activoId)
   const totalPasos = esTrabajador ? 2 : 3
   const donde = activo ? nombreMaquina(activo) : etapa.nombre
 
-  async function enviar() {
+  async function enviar(soloTexto = false) {
     setEnviando(true)
     setError(null)
     try {
-      const f = await guardarReporte(d, etapa, activo, perfil)
+      const f = await guardarReporte(d, etapa, activo, perfil, soloTexto)
+      setSinAudio(soloTexto)
       // el semáforo de la máquina (si se eligió) lo actualiza la base de datos según los reportes abiertos
       if (activo) {
         const estado = await semaforoDe(activo.id).catch((): EstadoActivo => (d.parada ? 'fuera_de_servicio' : 'observado'))
@@ -83,6 +87,7 @@ export function FormReporte({
       onListo(f)
       setHecho(true)
     } catch (er) {
+      setAudioFallo(er instanceof ErrorAudio)
       setError((er as Error).message)
     } finally {
       setEnviando(false)
@@ -90,7 +95,7 @@ export function FormReporte({
   }
 
   if (hecho) {
-    return <Exito etapa={etapa} conMaquina={!!activo} parada={!!d.parada} onTerminar={onTerminar} onOtra={onOtra} textoOtra={textoOtra} />
+    return <Exito etapa={etapa} sinAudio={sinAudio} conMaquina={!!activo} parada={!!d.parada} onTerminar={onTerminar} onOtra={onOtra} textoOtra={textoOtra} />
   }
 
   return (
@@ -106,6 +111,7 @@ export function FormReporte({
       {paso === 3 && <PasoAccion d={d} cambiar={cambiar} donde={donde} />}
 
       {error && <div className="alerta">{error}</div>}
+      {audioFallo && error && !enviando && <SinAudio puede={tieneTexto(d)} onEnviar={() => enviar(true)} onEscribir={() => { setError(null); setAudioFallo(false); setPaso(1) }} />}
 
       <BotonesPaso
         paso={paso}
@@ -113,6 +119,8 @@ export function FormReporte({
         puedeSeguir={paso === 1 ? tieneAlgo(d) : paso !== 2 || d.parada !== null}
         enviando={enviando}
         conNota={!!d.nota}
+        reintentar={!!error}
+        conAudioFallido={audioFallo}
         onAtras={() => (paso > 1 ? setPaso(paso - 1) : onCancelar())}
         onSiguiente={() => setPaso(paso + 1)}
         onEnviar={enviar}
@@ -127,23 +135,55 @@ function gruposDeMaquinas(etapa: Etapa, sistemasDe: (id: number) => Sistema[], a
     .filter((g) => g.maquinas.length)
 }
 
-const tieneAlgo = (d: Datos) => d.sintomas.length > 0 || d.texto.trim().length > 0 || !!d.nota
+const tieneTexto = (d: Datos) => d.sintomas.length > 0 || d.texto.trim().length > 0
+const tieneAlgo = (d: Datos) => tieneTexto(d) || !!d.nota
 
-async function guardarReporte(d: Datos, etapa: Etapa, activo: Activo | undefined, perfil: Perfil | null) {
-  const audio_path = d.nota && perfil ? await subirAudio(d.nota.blob, perfil.user_id) : null
+/** La nota de voz no se pudo subir (para ofrecer mandar solo lo escrito). */
+class ErrorAudio extends Error {}
+
+async function subirNota(d: Datos, perfil: Perfil | null, soloTexto: boolean) {
+  if (soloTexto || !d.nota || !perfil) return null
+  try {
+    return await subirAudio(d.nota.blob, perfil.user_id)
+  } catch (e) {
+    throw new ErrorAudio((e as Error).message)
+  }
+}
+
+/** Si el audio falló: reintentar (botón de abajo) o mandar solo lo escrito o marcado. */
+function SinAudio({ puede, onEnviar, onEscribir }: { puede: boolean; onEnviar: () => void; onEscribir: () => void }) {
+  return (
+    <div className="sin-audio">
+      {puede ? (
+        <>
+          <span>¿Apurado? Puedes mandar ahora lo que escribiste o marcaste, sin el audio.</span>
+          <button type="button" className="btn ghost" onClick={onEnviar}>Enviar solo el texto</button>
+        </>
+      ) : (
+        <>
+          <span>Para mandarlo sin audio, escribe o marca qué pasó.</span>
+          <button type="button" className="btn ghost" onClick={onEscribir}>Escribir qué pasó</button>
+        </>
+      )}
+    </div>
+  )
+}
+
+async function guardarReporte(d: Datos, etapa: Etapa, activo: Activo | undefined, perfil: Perfil | null, soloTexto: boolean) {
+  const audio_path = await subirNota(d, perfil, soloTexto)
   const descripcion = d.sintomas.join('; ')
   return registrarFalla(
     {
       etapa_id: etapa.id,
       activo_id: activo?.id ?? null,
-      sintoma: descripcion || (d.nota ? 'Nota de voz' : d.texto.trim().slice(0, 80)),
+      sintoma: descripcion || (audio_path ? 'Nota de voz' : d.texto.trim().slice(0, 80)),
       detalle: d.texto.trim() || null,
       causa_raiz: d.causa.trim() || null,
       accion: d.accion.trim() || null,
       maquina_parada: !!d.parada,
       horas_parada: d.parada && d.horas ? Number(d.horas) : null,
       audio_path,
-      audio_segundos: d.nota?.segundos ?? null,
+      audio_segundos: audio_path ? (d.nota?.segundos ?? null) : null,
     },
     perfil,
   )
@@ -154,6 +194,7 @@ function PasoQuePaso({ d, cambiar, grupos }: { d: Datos; cambiar: Cambiar; grupo
   return (
     <fieldset className="paso-anim">
       <legend>1. ¿Qué pasó?</legend>
+      <p className="voz-principal"><Icono nombre="micro" tam={18} /> <b>Lo principal es tu nota de voz:</b> graba y cuenta qué pasó, sin escribir.</p>
       <GrabadorVoz nota={d.nota} onCambio={(n) => cambiar('nota', n)} />
       {grupos.length > 0 && (
         <label className="maquina-opcional">
@@ -223,17 +264,19 @@ function BotonesPaso(p: {
   puedeSeguir: boolean
   enviando: boolean
   conNota: boolean
+  reintentar: boolean
+  conAudioFallido: boolean
   onAtras: () => void
   onSiguiente: () => void
   onEnviar: () => void
 }) {
   const ultimo = p.paso >= p.total
-  const textoEnviar = p.enviando ? (p.conNota ? 'Subiendo nota de voz…' : 'Enviando…') : 'Enviar reporte'
+  const textoEnviar = p.enviando ? (p.conNota ? 'Subiendo nota de voz…' : 'Enviando…') : p.reintentar ? (p.conAudioFallido ? 'Reintentar con audio' : 'Reintentar envío') : 'Enviar reporte'
   return (
     <div className="modal-acciones">
       <button type="button" className="btn ghost" onClick={p.onAtras}>{p.paso > 1 ? 'Atrás' : 'Cancelar'}</button>
       {ultimo ? (
-        <button type="button" className="btn grande peligro" disabled={p.enviando || !p.puedeSeguir} onClick={p.onEnviar}>{textoEnviar}</button>
+        <button type="button" className="btn grande peligro" disabled={p.enviando || !p.puedeSeguir} onClick={() => p.onEnviar()}>{textoEnviar}</button>
       ) : (
         <button type="button" className="btn grande" disabled={!p.puedeSeguir} onClick={p.onSiguiente}>Siguiente</button>
       )}
@@ -241,7 +284,7 @@ function BotonesPaso(p: {
   )
 }
 
-function Exito({ etapa, conMaquina, parada, onTerminar, onOtra, textoOtra }: { etapa: Etapa; conMaquina: boolean; parada: boolean; onTerminar: () => void; onOtra?: () => void; textoOtra?: string }) {
+function Exito({ etapa, sinAudio, conMaquina, parada, onTerminar, onOtra, textoOtra }: { etapa: Etapa; sinAudio: boolean; conMaquina: boolean; parada: boolean; onTerminar: () => void; onOtra?: () => void; textoOtra?: string }) {
   return (
     <div className="exito">
       <div className="check-animado" aria-hidden="true"><Icono nombre="check" tam={48} /></div>
@@ -250,6 +293,7 @@ function Exito({ etapa, conMaquina, parada, onTerminar, onOtra, textoOtra }: { e
         El encargado de <b>{etapa.nombre}</b> y el jefe ya pueden verlo.
         {conMaquina && <> La máquina quedó marcada como <b>{parada ? 'inoperativa' : 'en observación'}</b>.</>}
       </p>
+      {sinAudio && <p className="muted">Se envió sin la nota de voz. El encargado verá tu nombre y celular por si necesita más detalle.</p>}
       <div className="modal-acciones centro-acciones">
         {onOtra && <button type="button" className="btn ghost" onClick={onOtra}>{textoOtra ?? 'Reportar otra'}</button>}
         <button type="button" className="btn grande" onClick={onTerminar}>Listo</button>

@@ -150,8 +150,8 @@ export function GrabadorVoz({ nota, onCambio }: { nota: NotaVoz | null; onCambio
           </>
         ) : (
           <>
-            <b>Grabar nota de voz</b>
-            <small>Cuenta qué pasó con tus palabras, sin escribir.</small>
+            <b>Toca para grabar</b>
+            <small>Di qué máquina, qué notaste y desde cuándo.</small>
           </>
         )}
         {error && <span className="alerta chica">{error}</span>}
