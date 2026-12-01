@@ -7,7 +7,7 @@ Prototipo web del proyecto **Universidad Autónoma del Perú × Exalmar**.
 - Etapas 3 a 11 (cocción, prensado, aceite, evaporadora, secado, molienda, ensaque, calderos y PAMA): 189 equipos con su N° SAP, tomados de la hoja "DIAGRAMA DE BLOQUES" de Exalmar. La ficha técnica de estos equipos está marcada como **pendiente**, para completarla con el inventario de esas áreas.
 **Fase 1:** digitalización de las etapas de **Descarga** y **Recepción, pesaje y almacenamiento**.
 
-Stack: **Vite + React + TypeScript** (frontend en Vercel) y **Supabase** (Postgres + Auth).
+Stack: **Vite + React + TypeScript** (frontend en Cloudflare Pages) y **Supabase** (Postgres + Auth).
 
 ## Qué hace
 
@@ -48,7 +48,7 @@ Toda la base de datos (tablas, roles, seguridad RLS, notas de voz en Storage, hi
 1. Crea el proyecto en https://supabase.com con la cuenta de la empresa.
 2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**. Al final debe mostrar `11 etapas · 44 sistemas · 315 activos · bucket_voz 1`. Se puede ejecutar de nuevo sin duplicar ni borrar nada (también actualiza una base ya creada).
 3. **Una sola vez:** **Authentication › Sign In / Providers › Email** › desactiva **Confirm email** › Save. Así nadie tiene que confirmar su correo.
-4. **Cuentas con rol automático:** `jefe@exalmar.com` (jefe), `recepcion@exalmar.com` y `descarga@exalmar.com` (encargados). Si ya existen reciben su rol al correr el SQL; si se crean después, lo reciben solas. Para más jefes, agrégalos en `privado.roles_iniciales` o desde la pantalla Equipo.
+4. **Jefe de planta:** `mantto.ex.callao@gmail.com` entra como jefe al crear su cuenta en la app. Los encargados de Descarga y Recepción los asigna el jefe desde la pantalla **Equipo**; todo el que se registra entra como trabajador interno.
 5. En **Project Settings › API**, copia el `Project URL` y la `anon public key`.
 
 ## 2. Variables de entorno
@@ -60,28 +60,27 @@ VITE_SUPABASE_URL=https://xxxx.supabase.co
 VITE_SUPABASE_ANON_KEY=...
 ```
 
-## 3. Vercel
+## 3. Cloudflare Pages
 
-1. Sube el repositorio a GitHub.
-2. En https://vercel.com, usa **Add New › Project**, importa el repositorio y deja el framework en **Vite**, que se detecta solo.
-3. En **Environment Variables**, agrega `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
-4. Haz el deploy. `vercel.json` ya redirige las rutas internas a `index.html`.
+1. En https://dash.cloudflare.com › **Workers & Pages › Create › Pages › Connect to Git**, elige el repositorio `ExalmarManttoCallao`.
+2. Configuración de compilación: framework **Vite** (o *None*), comando `npm run build`, carpeta de salida `dist`.
+3. En **Environment variables** agrega `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y `VITE_SITE_URL` (el link oficial, ej. `https://manttoexalmar.pages.dev`).
+4. Guarda y despliega. Las rutas internas (`/reportes`, `/maquina/…`) funcionan solas: Cloudflare sirve `index.html` cuando no existe la página.
 
 ## Que Supabase gratuito no se apague (keep-alive)
 
-Supabase pausa los proyectos gratuitos cuando pasan unos 7 días sin actividad, por ejemplo durante la veda. Para evitarlo:
+Supabase pausa los proyectos gratuitos cuando pasan unos 7 días sin actividad, por ejemplo durante la veda. Para evitarlo, el repositorio trae un flujo de GitHub Actions (`.github/workflows/keep-alive.yml`) que hace una consulta mínima (`keep_alive()`) **todos los días a las 8:00 a. m. (hora de Lima)**, sin importar dónde esté publicada la página.
 
-- `api/keep-alive.ts` es una función de Vercel que hace una consulta mínima (`keep_alive()`) a la base de datos.
-- En `vercel.json`, la sección `crons` hace que Vercel la ejecute **todos los días a las 8:00 a. m. (hora de Lima)**. No hay que configurar nada más: usa las mismas variables `VITE_SUPABASE_*`.
-- Para comprobarla, abre `https://TU-APP.vercel.app/api/keep-alive`. Debe responder `"ok": true`. En Vercel › Settings › Cron Jobs se ve cada ejecución.
-- Opcional: si creas la variable `CRON_SECRET` en Vercel, solo el cron podrá llamar a la función.
+1. Una sola vez, en GitHub: **Settings › Secrets and variables › Actions › New repository secret** y crea `SUPABASE_URL` y `SUPABASE_ANON_KEY` (los mismos valores de la página).
+2. Para probarlo: **Actions › Keep-alive Supabase › Run workflow**. Debe terminar en verde con `HTTP 200`.
+3. El mismo flujo evita que GitHub lo apague si el repositorio pasa 60 días sin cambios.
 
 Si el proyecto llegara a pausarse igual, se reactiva desde el panel de Supabase con **Restore project**, sin perder datos.
 
 ## Logo y vista previa del link
 
 - El logo de Pesquera Exalmar está en `public/logo-exalmar.png` (barra superior y pantalla de ingreso); el ícono de la pestaña y del celular, en `public/favicon.png` y `public/apple-touch-icon.png`.
-- Al compartir el link por WhatsApp, Teams, Facebook o LinkedIn sale la imagen `public/og-exalmar.png` con el logo. En Vercel la dirección completa se pone sola; si usan un dominio propio, agreguen la variable `VITE_SITE_URL` (ej. `https://mantenimiento.exalmar.com.pe`) y hagan Redeploy.
+- Al compartir el link por WhatsApp, Teams, Facebook o LinkedIn sale la imagen `public/og-exalmar.png` con el logo. Para que salga bien, la variable `VITE_SITE_URL` debe tener el link oficial (ej. `https://manttoexalmar.pages.dev` o un dominio propio); si la cambian, vuelvan a desplegar.
 - WhatsApp guarda la vista previa un tiempo: si ya compartieron el link antes, la imagen nueva puede tardar en aparecer.
 
 ## Base de datos: un solo archivo

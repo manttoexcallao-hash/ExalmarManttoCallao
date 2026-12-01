@@ -1,0 +1,44 @@
+# Keep-alive de Supabase (plan gratuito)
+# Supabase pausa los proyectos gratis tras ~7 días sin uso. Este flujo de GitHub hace una
+# consulta mínima a la base de datos cada día, aunque la planta esté en veda y nadie entre.
+# No depende de dónde esté publicada la página (Cloudflare, Vercel, etc.).
+#
+# Una sola vez, en GitHub: Settings > Secrets and variables > Actions > New repository secret
+#   SUPABASE_URL       -> https://xxxx.supabase.co
+#   SUPABASE_ANON_KEY  -> la clave pública (anon / publishable) del proyecto
+name: Keep-alive Supabase
+
+on:
+  schedule:
+    - cron: '0 13 * * *'   # todos los días, 8:00 a. m. hora de Lima
+  workflow_dispatch:        # botón "Run workflow" para probarlo a mano
+
+permissions:
+  actions: write            # para que GitHub no desactive el flujo por inactividad del repositorio
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consulta mínima a Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Faltan los secretos SUPABASE_URL y SUPABASE_ANON_KEY"; exit 1
+          fi
+          for intento in 1 2 3; do
+            codigo=$(curl -s -o respuesta.txt -w '%{http_code}' -X POST "$SUPABASE_URL/rest/v1/rpc/keep_alive" \
+              -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+              -H "Content-Type: application/json" -d '{}')
+            echo "Intento $intento: HTTP $codigo $(cat respuesta.txt)"
+            [ "$codigo" = "200" ] && exit 0
+            sleep 30
+          done
+          echo "::error::Supabase no respondió bien (HTTP $codigo)"; exit 1
+
+      # GitHub apaga los flujos programados si el repositorio pasa 60 días sin cambios;
+      # esto lo mantiene encendido sin hacer commits.
+      - name: Mantener el flujo activo
+        uses: liskin/gh-workflow-keepalive@v1

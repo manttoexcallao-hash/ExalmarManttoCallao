@@ -260,9 +260,7 @@ create table if not exists privado.roles_iniciales (
   nombre        text
 );
 insert into privado.roles_iniciales (email, rol, etapa_codigo, nombre) values
-  ('jefe@exalmar.com',      'admin',    null,    'Jefe de planta'),
-  ('recepcion@exalmar.com', 'delegado', 'RECEP', 'Encargado de Recepción'),
-  ('descarga@exalmar.com',  'delegado', 'DESCA', 'Encargado de Descarga')
+  ('mantto.ex.callao@gmail.com', 'admin', null, 'Jefe de planta')
 on conflict (email) do nothing;
 
 -- Al crear un usuario (desde "Crear cuenta" en la app o en Authentication) se crea su perfil
@@ -903,9 +901,9 @@ update perfiles p set rol = r.rol,
 commit;
 
 -- ---------- NOTAS ----------
--- * jefe@exalmar.com entra como JEFE; recepcion@ y descarga@exalmar.com como ENCARGADOS de su área.
---   Para otro jefe, agrega su correo en privado.roles_iniciales o cámbialo desde la app (Equipo).
--- * Quien crea su cuenta desde la app (nombre y celular; el correo es opcional) entra como
+-- * mantto.ex.callao@gmail.com entra como JEFE DE PLANTA al crear su cuenta en la app.
+--   Los encargados de área los asigna el jefe desde la pantalla Equipo.
+-- * Quien crea su cuenta desde la app (nombre, correo y celular) entra como
 --   TRABAJADOR INTERNO al instante.
 -- * UNA SOLA VEZ, para que nadie tenga que confirmar su correo:
 --   Authentication > Sign In / Providers > Email > desactiva 'Confirm email' > Save.
