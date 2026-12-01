@@ -468,6 +468,11 @@ create policy "jefe borra perfiles" on perfiles for delete to authenticated
 
 -- sin acceso para visitantes sin login
 revoke all on etapas, sistemas, activos, fallas, repuestos, documentos, perfiles, falla_comentarios from anon;
+-- Los proyectos nuevos de Supabase ya no dan permisos automáticos a las tablas: se dan aquí.
+-- (Quién ve o cambia qué fila lo siguen decidiendo las políticas RLS de arriba.)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on etapas, sistemas, activos, fallas, repuestos, documentos, perfiles, falla_comentarios to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
 
 -- =====================================================================
 -- 4. NOTAS DE VOZ (Supabase Storage, bucket privado "notas-voz")
