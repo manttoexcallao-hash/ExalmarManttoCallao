@@ -1,0 +1,12 @@
+# Solo si se despliega con la línea de comandos (npx wrangler deploy desde esta carpeta).
+# Desde el panel de Cloudflare no hace falta este archivo.
+name = "exalmar-keep-alive"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[triggers]
+crons = ["0 13 * * *"]   # todos los días a las 8:00 a. m. hora de Lima
+
+[vars]
+SUPABASE_URL = "https://pikoknajtqhjbkgkohov.supabase.co"
+# SUPABASE_ANON_KEY se agrega como variable en el panel (o: npx wrangler secret put SUPABASE_ANON_KEY)

@@ -69,11 +69,13 @@ VITE_SUPABASE_ANON_KEY=...
 
 ## Que Supabase gratuito no se apague (keep-alive)
 
-Supabase pausa los proyectos gratuitos cuando pasan unos 7 días sin actividad, por ejemplo durante la veda. Para evitarlo, el repositorio trae un flujo de GitHub Actions (`.github/workflows/keep-alive.yml`) que hace una consulta mínima (`keep_alive()`) **todos los días a las 8:00 a. m. (hora de Lima)**, sin importar dónde esté publicada la página.
+Supabase pausa los proyectos gratuitos cuando pasan unos 7 días sin actividad, por ejemplo durante la veda. Para evitarlo hay un **Worker de Cloudflare** (`keep-alive/worker.js`) que hace una consulta mínima (`keep_alive()`) **todos los días a las 8:00 a. m. (hora de Lima)**. No toca ningún dato.
 
-1. Una sola vez, en GitHub: **Settings › Secrets and variables › Actions › New repository secret** y crea `SUPABASE_URL` y `SUPABASE_ANON_KEY` (los mismos valores de la página).
-2. Para probarlo: **Actions › Keep-alive Supabase › Run workflow**. Debe terminar en verde con `HTTP 200`.
-3. El mismo flujo evita que GitHub lo apague si el repositorio pasa 60 días sin cambios.
+1. En Cloudflare: **Workers & Pages › Create › Start with Hello World**, nombre `exalmar-keep-alive` › Deploy.
+2. **Edit code**: borra lo que trae, pega el contenido de `keep-alive/worker.js` › Deploy.
+3. **Settings › Variables and Secrets**: agrega `SUPABASE_URL` (texto) y `SUPABASE_ANON_KEY` (secreto), los mismos valores de la página.
+4. **Settings › Trigger events › Cron Triggers**: agrega `0 13 * * *` (13:00 UTC = 8:00 a. m. en Lima).
+5. Prueba: abre la dirección del Worker (`https://exalmar-keep-alive.<tu-cuenta>.workers.dev`). Debe responder `"ok": true`. Las ejecuciones diarias se ven en **Observability / Logs** del Worker.
 
 Si el proyecto llegara a pausarse igual, se reactiva desde el panel de Supabase con **Restore project**, sin perder datos.
 
