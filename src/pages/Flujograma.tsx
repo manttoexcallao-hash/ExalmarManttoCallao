@@ -109,17 +109,18 @@ function largo(d: string) {
   return total
 }
 
-const PEZ_MINI = 'M-9,0 q5,-5 12,0 q-7,5 -12,0 z M3,0 l5,-4 v8 z'
+const PEZ_MINI = 'M-12,0 q7,-7 17,0 q-10,7 -17,0 z M4,0 l7,-5.5 v11 z'
 
 /** Partículas que viajan por la flecha: pececitos, gotas o vapor. */
 function Particulas({ d, tipo }: { d: string; tipo: Tipo }) {
-  const dur = Math.max(3, largo(d) / 110)
-  const n = Math.max(2, Math.min(6, Math.round(dur / 2)))
+  const l = largo(d)
+  const dur = Math.max(2.6, l / 120)
+  const n = Math.max(1, Math.min(8, Math.round(l / 170)))
   return (
     <g className={`particulas p-${tipo}`} aria-hidden="true">
       {Array.from({ length: n }, (_, i) => (
         <g key={i}>
-          {tipo === 'pescado' ? <path d={PEZ_MINI} /> : tipo === 'vapor' ? <circle r="7" /> : <circle r="5.5" />}
+          {tipo === 'pescado' ? <path d={PEZ_MINI} /> : tipo === 'vapor' ? <circle r="11" /> : <circle r="8.5" />}
           <animateMotion dur={`${dur}s`} begin={`${(-dur * i) / n}s`} repeatCount="indefinite" path={d} rotate={tipo === 'pescado' ? 'auto' : undefined} />
         </g>
       ))}
@@ -171,7 +172,8 @@ function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
   const navigate = useNavigate()
   const [paso, setPaso] = useState<number | null>(null)
   const [ajustar, setAjustar] = useState(true)
-  const [animar, setAnimar] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  // en movimiento desde que se entra (se puede pausar con el botón)
+  const [animar, setAnimar] = useState(true)
 
   const porCodigo = useMemo(() => new Map(etapas.map((e) => [e.codigo, e])), [etapas])
 
@@ -236,7 +238,7 @@ function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
       )}
 
       <div className={`flujo-lienzo ${ajustar ? 'ajustado' : 'grande'}`}>
-        <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className={`flujo-svg ${paso != null ? 'guiado' : ''}`} role="group" aria-label="Flujograma completo de la planta de harina y aceite de pescado">
+        <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className={`flujo-svg ${paso != null ? 'guiado' : ''} ${animar ? 'animando' : ''}`} role="group" aria-label="Flujograma completo de la planta de harina y aceite de pescado">
           <defs>
             {(Object.keys(TRAZO) as Tipo[]).map((t) => (
               <marker key={t} id={`punta-${t}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
@@ -253,6 +255,7 @@ function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
           {FLECHAS.map((f) => (
             <g key={f.d} className="flecha">
               <path d={f.d} fill="none" stroke={TRAZO[f.tipo].color} strokeWidth={TRAZO[f.tipo].ancho} strokeDasharray={TRAZO[f.tipo].guion} strokeLinejoin="round" markerEnd={`url(#punta-${f.tipo})`} />
+              {f.tipo !== 'vapor' && <path d={f.d} className={`flujo-mov m-${f.tipo}`} />}
               {f.texto && (
                 <text x={f.tx} y={f.ty} textAnchor={f.ancla ?? 'start'} className={`flecha-texto t-${f.tipo}`}>
                   {f.texto.split('\n').map((linea, n) => <tspan key={linea} x={f.tx} dy={n ? 22 : 0}>{linea}</tspan>)}
@@ -272,7 +275,7 @@ function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
           <SeccionCHD />
 
           {PRODUCTOS.map((p) => (
-            <g key={p.texto} className="producto">
+            <g key={p.texto} className={`producto prod-g-${p.tipo}`}>
               <rect x={p.x} y={p.y} width={p.w} height="76" rx="38" className={`prod-${p.tipo}`} />
               <svg x={p.x + 20} y={p.y + 20} width="36" height="36" viewBox="0 0 24 24"><Icono nombre={p.icono} tam={24} /></svg>
               <text x={p.x + 68} y={p.y + 36} className="prod-texto">{p.texto}</text>
@@ -291,6 +294,7 @@ function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
                 sis={sistemasDe(e.id)}
                 resumenSistema={resumenSistema}
                 activo={codigoActivo === cod}
+                indice={ORDEN_TOUR.indexOf(cod)}
                 permitido={puedeVerEtapa(e)}
                 abrir={abrir}
               />
@@ -385,9 +389,9 @@ function BotonesFlujo({ animar, setAnimar, ajustar, setAjustar, guiado, setGuiad
 }
 
 /** Una etapa del flujograma: ilustración, nombre, grupos de máquinas con su estado y barra. */
-function NodoEtapa({ e, x, y, sis, resumenSistema, activo, permitido, abrir }: {
+function NodoEtapa({ e, x, y, sis, resumenSistema, activo, indice, permitido, abrir }: {
   e: Etapa; x: number; y: number; sis: Sistema[]; resumenSistema: Map<number, Resumen>
-  activo: boolean; permitido: boolean; abrir: (e: Etapa, parte?: string) => void
+  activo: boolean; indice: number; permitido: boolean; abrir: (e: Etapa, parte?: string) => void
 }) {
   const cod = e.codigo
   const tot = sis.reduce(
@@ -405,6 +409,7 @@ function NodoEtapa({ e, x, y, sis, resumenSistema, activo, permitido, abrir }: {
       className={`nodo-etapa ${activo ? 'activo' : ''} ${permitido ? '' : 'bloqueado'}`}
       transform={`translate(${x},${y})`}
     >
+      <g className="nodo-int" style={{ animationDelay: `${indice * 0.07}s` }}>
       <title>{e.explicacion ?? e.nombre}</title>
       <rect width={W} height={H} rx="18" className="caja" />
       <g clipPath="url(#recorte-img)" className="nodo-img" onClick={() => abrir(e)}>
@@ -417,6 +422,7 @@ function NodoEtapa({ e, x, y, sis, resumenSistema, activo, permitido, abrir }: {
           <text x="58" y="18">En desarrollo</text>
         </g>
       )}
+      {e.estado === 'activo' && <circle cx="26" cy="26" r="17" className="num-pulso" />}
       <circle cx="26" cy="26" r="17" className="num-fondo" />
       <text x="26" y="32" className="num">{e.orden}</text>
       <g
@@ -459,6 +465,7 @@ function NodoEtapa({ e, x, y, sis, resumenSistema, activo, permitido, abrir }: {
       <text x={W / 2} y={H - 10} className="cuenta">
         {tot.n} máquinas{tot.parada ? ` · ${tot.parada} inoperativas` : tot.revisar ? ` · ${tot.revisar} por revisar` : ' · todas bien'}
       </text>
+      </g>
     </g>
   )
 }

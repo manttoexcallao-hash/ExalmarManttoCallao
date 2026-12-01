@@ -713,6 +713,8 @@ select { font: inherit; padding: .5rem .7rem; border: 2px solid var(--borde); bo
 .anim .giro-inv { animation: girar 2.2s linear infinite reverse; }
 .anim .vibra { animation: vibrar .12s linear infinite alternate; }
 .anim .tornillo-gira { animation: tornillo .5s linear infinite; }
+.anim .tornillo-gira.poza { animation-name: tornillo-poza; }
+@keyframes tornillo-poza { to { transform: translateX(15px); } }
 .anim .piston { animation: piston .6s ease-in-out infinite alternate; }
 .anim .sube-baja { animation: nivel 4s ease-in-out infinite; transform-origin: 100px 96px; }
 .anim .compuerta.abre { animation: compuerta 3s ease-in-out infinite; transform-origin: 80px 74px; }
@@ -816,7 +818,7 @@ select { font: inherit; padding: .5rem .7rem; border: 2px solid var(--borde); bo
   .lista-equipo li { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .anim *, .mini-onda i, .punto-estado, .recorrido-pasos li > button::after, .col-barra, .rk-barra i, .tf-linea li::before { animation: none !important; }
+  .mini-onda i, .punto-estado, .recorrido-pasos li > button::after, .col-barra, .rk-barra i, .tf-linea li::before { animation: none !important; }
 }
 .tile.rojo { border-color: #f2c4bd; background: var(--rojo-claro); } .tile.rojo b { color: var(--rojo); }
 label.buscador { flex-direction: row; font-weight: 400; }
@@ -917,3 +919,75 @@ label.buscador { flex-direction: row; font-weight: 400; }
 .tf-quien { display: inline-flex; align-items: center; gap: .3rem; color: var(--navy); margin-right: .2rem; }
 .sin-audio { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; background: #f4fbfb; border: 1px solid #b9e0e2; border-radius: 12px; padding: .6rem .9rem; margin: -.3rem 0 .8rem; color: #0f6267; }
 .sin-audio span { flex: 1 1 14rem; }
+
+/* ---------- ilustraciones de las etapas en movimiento ---------- */
+[class^='il-'], [class*=' il-'] { transform-box: fill-box; transform-origin: center; }
+.il-ola { animation: il-ola 2.4s linear infinite; }
+.il-flota { animation: il-flota 3s ease-in-out infinite; }
+.il-chorro { animation: il-chorro .8s linear infinite; }
+.il-nada { animation: il-nada 6s ease-in-out infinite; }
+.il-nada-corto { animation: il-nada-corto 3s ease-in-out infinite; }
+.il-cae { animation: il-cae 1.8s ease-in infinite; }
+.il-goteo { animation: il-chorro .6s linear infinite; }
+.il-parpadeo { animation: parpadeo 1.6s steps(2) infinite; }
+.il-vapor { animation: il-vapor 2.1s ease-out infinite; }
+.il-guion { animation: il-chorro .9s linear infinite; }
+.il-tornillo { animation: il-tornillo .9s linear infinite; }
+.il-sale { animation: il-sale 2.4s ease-in-out infinite; }
+.il-gota { animation: il-gota 1.4s ease-in infinite; }
+.il-centrifuga { animation: girar 1.2s linear infinite; }
+.il-latido { animation: il-latido 2.4s ease-in-out infinite; transform-origin: 50% 70%; }
+.il-nivel { animation: il-nivel 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.il-aros { animation: il-aros 1.4s linear infinite; }
+.il-sol { animation: girar 10s linear infinite; }
+.il-calor { animation: il-calor 1.2s ease-in-out infinite alternate; }
+.il-giro { animation: girar 1.6s linear infinite; }
+.il-polvo { animation: il-polvo 2s ease-out infinite; }
+.il-saco { animation: il-saco 3s ease-in-out infinite; }
+.il-llama { animation: il-llama .5s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.il-burbuja { animation: il-burbuja 2.2s ease-in infinite; }
+.il-hoja { animation: il-hoja 3.5s ease-in-out infinite; transform-origin: 0% 100%; }
+@keyframes il-ola { to { transform: translateX(-24px); } }
+@keyframes il-flota { 50% { transform: translateY(2.5px) rotate(-1.2deg); } }
+@keyframes il-chorro { to { stroke-dashoffset: -10; } }
+@keyframes il-nada { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-16px); } }
+@keyframes il-nada-corto { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-6px); } }
+@keyframes il-cae { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(30px); opacity: 0; } }
+@keyframes il-vapor { 0% { transform: translateY(4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+@keyframes il-tornillo { to { transform: translateX(24px); } }
+@keyframes il-sale { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(3px); } }
+@keyframes il-gota { 0% { transform: translateY(-4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(10px); opacity: 0; } }
+@keyframes il-latido { 50% { transform: scale(1.07); } }
+@keyframes il-nivel { 0%, 100% { transform: scaleY(.75); } 50% { transform: scaleY(1.05); } }
+@keyframes il-aros { to { transform: translateX(30px); } }
+@keyframes il-calor { to { transform: translateY(-3px); opacity: .5; } }
+@keyframes il-polvo { 0% { transform: translate(0, 0); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(6px, -12px); opacity: 0; } }
+@keyframes il-saco { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(-3px); } 24% { transform: translateY(0); } }
+@keyframes il-llama { to { transform: scale(.82, 1.12); } }
+@keyframes il-burbuja { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-22px); opacity: 0; } }
+@keyframes il-hoja { 50% { transform: rotate(-6deg); } }
+
+/* ---------- flujograma en movimiento ---------- */
+.flujo-mov { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.5; stroke-dasharray: 2 22; opacity: 0; pointer-events: none; }
+.flujo-svg.animando .flujo-mov { opacity: .9; animation: flujo-corre 1.1s linear infinite; }
+.m-pescado { stroke: #cfe3f5; } .m-liquido { stroke: #fff3d1; } .m-aceite { stroke: #f2d9a6; } .m-agua { stroke: #e6f6ff; }
+@keyframes flujo-corre { to { stroke-dashoffset: -24; } }
+.flujo-svg:not(.animando) [class^='il-'], .flujo-svg:not(.animando) [class*=' il-'] { animation-play-state: paused; }
+.p-pescado path { filter: drop-shadow(0 1px 1.5px rgba(18,58,92,.35)); }
+.nodo-int { animation: nodo-entra .55s cubic-bezier(.2,.8,.3,1) both; transition: transform .2s ease; }
+.nodo-etapa:not(.bloqueado):hover .nodo-int { transform: translateY(-6px); }
+.nodo-etapa:not(.bloqueado):hover .caja { filter: drop-shadow(0 14px 22px rgba(18,58,92,.18)); }
+@keyframes nodo-entra { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.num-pulso { fill: none; stroke: var(--teal); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: num-pulso 2s ease-out infinite; }
+.flujo-svg:not(.animando) .num-pulso { display: none; }
+@keyframes num-pulso { from { transform: scale(1); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
+.flujo-svg.animando .producto > rect { transform-box: fill-box; transform-origin: center; animation: prod-latido 3s ease-in-out infinite; }
+@keyframes prod-latido { 50% { transform: scale(1.03); } }
+@media (max-width: 640px) {
+  .pestanas.grandes { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; }
+  .pestanas.grandes button { justify-content: center; text-align: center; padding: .6rem .5rem; font-size: .9rem; line-height: 1.2; }
+  .barra-flujo .botones-diagrama { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; width: 100%; }
+  .barra-flujo .botones-diagrama .btn { justify-content: center; padding: .55rem .6rem; font-size: .92rem; }
+  .barra-flujo .botones-diagrama .btn.grande { grid-column: 1 / -1; }
+  .leyenda-flujo { gap: .3rem .9rem; font-size: .85rem; }
+}

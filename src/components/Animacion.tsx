@@ -102,10 +102,10 @@ const DIBUJOS: Record<TipoAnimacion, JSX.Element> = {
       <path d="M50,15 L150,15 L120,70 L80,70 Z" className="tolva" />
       <rect x="80" y="70" width="40" height="8" className="compuerta abre" />
       <Peces n={4} clase="pez-cae-corto" />
-      <rect x="140" y="80" width="54" height="26" rx="5" className="display" />
-      <text x="167" y="98" className="display-num">1 800 kg</text>
-      <circle cx="30" cy="70" r="4" className="led" />
-      <text x="72" y="117" className="anim-txt">pesa por tandas y abre</text>
+      <rect x="132" y="80" width="62" height="26" rx="5" className="display" />
+      <text x="163" y="98" className="display-num">1 800 kg</text>
+      <circle cx="188" cy="74" r="3.5" className="led" />
+      <text x="100" y="117" className="anim-txt">pesa por tandas y abre</text>
     </>
   ),
   tobogan: (
@@ -121,9 +121,12 @@ const DIBUJOS: Record<TipoAnimacion, JSX.Element> = {
       <path d="M15,20 V90 H185 V20" className="poza-borde" />
       <path d="M17,90 L183,70 L183,40 L17,40 Z" className="poza-agua" />
       <path className="ola" d="M17,42 q10,-4 20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0" />
-      <g className="tornillo-gira">
-        <rect x="20" y="82" width="160" height="7" rx="3" className="eje" />
-        {Array.from({ length: 11 }, (_, i) => <line key={i} x1={24 + i * 15} y1="79" x2={32 + i * 15} y2="92" className="helice" />)}
+      <clipPath id="recorte-poza"><rect x="17" y="76" width="166" height="18" /></clipPath>
+      <rect x="20" y="82" width="160" height="7" rx="3" className="eje" />
+      <g clipPath="url(#recorte-poza)">
+        <g className="tornillo-gira poza">
+          {Array.from({ length: 13 }, (_, i) => <line key={i} x1={6 + i * 15} y1="79" x2={14 + i * 15} y2="92" className="helice" />)}
+        </g>
       </g>
       <Gotas xs={[40, 80, 120, 160]} y={95} clase="gota-dren" />
       <text x="100" y="117" className="anim-txt">guarda, drena y el tornillo saca</text>
@@ -132,11 +135,15 @@ const DIBUJOS: Record<TipoAnimacion, JSX.Element> = {
   tornillo: (
     <>
       <rect x="10" y="40" width="180" height="40" rx="8" className="canal" />
-      <g className="tornillo-gira">
-        <rect x="10" y="57" width="180" height="6" rx="3" className="eje" />
-        {Array.from({ length: 13 }, (_, i) => <line key={i} x1={14 + i * 14} y1="44" x2={24 + i * 14} y2="76" className="helice" />)}
+      <clipPath id="recorte-tornillo"><rect x="13" y="43" width="174" height="34" rx="6" /></clipPath>
+      <rect x="14" y="57" width="172" height="6" rx="3" className="eje" />
+      <g clipPath="url(#recorte-tornillo)">
+        <g className="tornillo-gira">
+          {Array.from({ length: 14 }, (_, i) => <line key={i} x1={0 + i * 14} y1="44" x2={10 + i * 14} y2="76" className="helice" />)}
+        </g>
       </g>
-      <Peces n={5} clase="pez-tornillo" />
+      <Peces n={4} clase="pez-tornillo" />
+      <line x1="175" y1="36" x2="175" y2="40" className="radio" />
       <rect x="160" y="14" width="30" height="22" rx="4" className="motor" />
       <circle cx="175" cy="25" r="6" className="engranaje giro" style={{ transformOrigin: '175px 25px' }} />
       <text x="100" y="105" className="anim-txt">el tornillo gira y empuja</text>
