@@ -87,6 +87,8 @@ export interface Perfil {
   email: string | null
   nombre: string | null
   celular: string | null
+  tipo_documento?: string | null
+  numero_documento?: string | null
   rol: Rol | null
   etapa_id: number | null
 }

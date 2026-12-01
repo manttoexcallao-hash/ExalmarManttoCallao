@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import Icono from '../components/Icono'
 import { useCatalogo } from '../lib/contexto'
-import { actualizarPerfil, listarPerfiles, modoDemo, normalizarCelular } from '../lib/data'
+import { actualizarPerfil, listarPerfiles, modoDemo } from '../lib/data'
+import { celularValido, mostrarCelular, nombreDocumento, normalizarCelular } from '../lib/telefono'
 import { ROLES } from '../lib/util'
 import type { Perfil, Rol } from '../lib/types'
 
@@ -23,8 +24,8 @@ export default function Equipo() {
     }
     try {
       const cel = normalizarCelular(celular)
-      if (celular.trim() && cel.length !== 9) {
-        setError('El celular debe tener 9 dígitos.')
+      if (celular.trim() && !celularValido(cel)) {
+        setError('Revisa el celular: 9 dígitos si es de Perú, o con su código de país (ej. +58 412 1234567).')
         return
       }
       const cambios = { rol, etapa_id: rol === 'delegado' ? etapaId : null, nombre: nombre.trim() || p.nombre, celular: cel || null }
@@ -48,7 +49,7 @@ export default function Equipo() {
       <details className="panel como-agregar">
         <summary><Icono nombre="ayuda" tam={20} /> ¿Cómo agrego a una persona nueva?</summary>
         <ol>
-          <li>La persona abre la página y toca <b>Crear cuenta</b>: pone su nombre, celular, correo y una contraseña.</li>
+          <li>La persona abre la página y toca <b>Crear cuenta</b>: pone su nombre, documento (DNI, carné de extranjería, PTP, pasaporte o cédula), celular, correo y una contraseña.</li>
           <li>Entra al instante como <b>{ROLES.trabajador.nombre}</b> y ya puede reportar fallas.</li>
           <li>Si será encargado de un área, búscala aquí abajo, cambia su rol, elige el área y pulsa <b>Guardar</b>.</li>
         </ol>
@@ -95,7 +96,7 @@ function FilaPersona({
   const [rol, setRol] = useState<Rol | ''>(p.rol ?? '')
   const [etapaId, setEtapaId] = useState<number | ''>(p.etapa_id ?? '')
   const [nombre, setNombre] = useState(p.nombre ?? '')
-  const [celular, setCelular] = useState(p.celular ?? '')
+  const [celular, setCelular] = useState(p.celular ? mostrarCelular(p.celular) : '')
 
   return (
     <li className={!p.rol ? 'nuevo' : ''}>
@@ -104,12 +105,13 @@ function FilaPersona({
         <span>
           <input aria-label="Nombre" className="nombre-input" value={nombre} onChange={(e) => setNombre(e.target.value)} disabled={esYo} />
           <small>{p.email ?? '—'}{esYo ? ' · tú' : ''}</small>
+          {p.numero_documento && <small>{nombreDocumento(p.tipo_documento)}: {p.numero_documento}</small>}
         </span>
         {!p.rol && <span className="badge warn">Sin acceso</span>}
       </div>
       <label>
         Celular
-        <input value={celular} onChange={(e) => setCelular(e.target.value)} inputMode="tel" placeholder="9 dígitos" disabled={esYo} />
+        <input value={celular} onChange={(e) => setCelular(e.target.value)} inputMode="tel" placeholder="987 654 321 o +58 412…" disabled={esYo} />
       </label>
       <label>
         Rol

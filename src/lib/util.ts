@@ -1,3 +1,4 @@
+import { internacional } from './telefono'
 import type { Activo, EstadoActivo, EstadoFalla, Rol } from './types'
 
 export type NombreIcono =
@@ -113,9 +114,9 @@ export function segundosTexto(s: number) {
   return `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 }
 
-/** Enlace de WhatsApp para un celular peruano de 9 dígitos. */
+/** Enlace de WhatsApp (celular con código de país; los antiguos de 9 dígitos son de Perú). */
 export function enlaceWhatsapp(celular: string, texto: string) {
-  return `https://wa.me/51${celular}?text=${encodeURIComponent(texto)}`
+  return `https://wa.me/${internacional(celular)}?text=${encodeURIComponent(texto)}`
 }
 
 export const SINTOMAS = [

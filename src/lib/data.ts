@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { armarCelular, validarDocumento, type TipoDocumento } from './telefono'
 import type { Activo, Catalogo, Comentario, EstadoActivo, EstadoFalla, Etapa, Falla, NuevaFalla, Perfil, Sistema } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -62,11 +63,6 @@ function guardar(clave: string, valor: unknown) {
   }
 }
 
-/** Últimos 9 dígitos del celular (igual que en la base de datos). */
-export function normalizarCelular(t: string) {
-  const d = t.replace(/\D/g, '')
-  return d ? d.slice(-9) : ''
-}
 
 // ---------------------------------------------------------------------------
 // Sesión
@@ -86,28 +82,33 @@ export async function ingresarCon(correo: string, password: string): Promise<str
 
 export interface DatosRegistro {
   nombre: string
+  codigoPais: string
   celular: string
+  tipoDocumento: string
+  numeroDocumento: string
   email: string
   password: string
 }
 
 /** Crea la cuenta y entra de una vez. Queda como trabajador interno (solo reporta). */
 export async function registrarse(d: DatosRegistro): Promise<string | null> {
-  const celular = normalizarCelular(d.celular)
-  if (celular.length !== 9) throw new Error('Escribe tu celular de 9 dígitos.')
+  if (d.nombre.trim().length < 3) throw new Error('Escribe tu nombre y apellido.')
+  const numero_documento = validarDocumento(d.tipoDocumento, d.numeroDocumento)
+  const tipo_documento = d.tipoDocumento as TipoDocumento
+  const celular = armarCelular(d.codigoPais, d.celular)
   const email = d.email.trim().toLowerCase()
   if (!email.includes('@')) throw new Error('Escribe tu correo.')
   if (!supabase) {
     const todos = listarPerfilesDemo()
     if (todos.some((p) => p.email === email)) throw new Error('Ese correo ya tiene cuenta. Entra con él.')
-    const nuevo: Perfil = { user_id: `demo-${Date.now()}`, email, nombre: d.nombre.trim(), celular, rol: 'trabajador', etapa_id: null }
+    const nuevo: Perfil = { user_id: `demo-${Date.now()}`, email, nombre: d.nombre.trim(), celular, tipo_documento, numero_documento, rol: 'trabajador', etapa_id: null }
     guardar('exalmar-demo-perfiles', [...todos, nuevo])
     return nuevo.user_id
   }
   const { data, error } = await supabase.auth.signUp({
     email,
     password: d.password,
-    options: { data: { nombre: d.nombre.trim(), celular } },
+    options: { data: { nombre: d.nombre.trim(), celular, tipo_documento, numero_documento } },
   })
   if (error) {
     if (/registered|exists/i.test(error.message)) throw new Error('Ese correo ya tiene cuenta. Entra con él.')

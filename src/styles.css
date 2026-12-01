@@ -991,3 +991,10 @@ label.buscador { flex-direction: row; font-weight: 400; }
   .barra-flujo .botones-diagrama .btn.grande { grid-column: 1 / -1; }
   .leyenda-flujo { gap: .3rem .9rem; font-size: .85rem; }
 }
+
+/* registro: documento y celular con país */
+.campo.doble { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: .6rem; }
+.campo.doble label { display: flex; flex-direction: column; gap: .3rem; font-weight: 700; }
+.campo-celular { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: .5rem; }
+.campo-celular select { min-width: 0; }
+@media (max-width: 420px) { .campo.doble { grid-template-columns: 1fr; } .campo-celular { grid-template-columns: 1fr; } }

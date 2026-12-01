@@ -87,6 +87,12 @@ create table if not exists perfiles (
 );
 create index if not exists perfiles_etapa_idx on perfiles(etapa_id);
 alter table perfiles add column if not exists celular text;
+-- Documento de identidad (personal peruano o extranjero)
+alter table perfiles add column if not exists tipo_documento text;
+alter table perfiles add column if not exists numero_documento text;
+alter table perfiles drop constraint if exists perfiles_tipo_documento_check;
+alter table perfiles add constraint perfiles_tipo_documento_check
+  check (tipo_documento is null or tipo_documento in ('DNI','CE','PTP','PAS','CED'));
 alter table perfiles drop constraint if exists perfiles_rol_check;
 alter table perfiles add constraint perfiles_rol_check check (rol in ('admin','delegado','trabajador'));
 drop index if exists perfiles_celular_uidx;  -- el celular es para contactar; no tiene que ser único
@@ -246,11 +252,18 @@ language sql stable security invoker set search_path = '' as $$ select now() $$;
 revoke all on function public.keep_alive() from public;
 grant execute on function public.keep_alive() to anon, authenticated;
 
--- Celular normalizado: solo los últimos 9 dígitos (ej. "+51 987 654 321" -> "987654321")
+-- Celular con código de país, solo dígitos: "987 654 321" -> "51987654321"; "+58 412 1234567" -> "584121234567"
 create or replace function privado.normalizar_celular(p text) returns text
 language sql immutable set search_path = '' as $$
-  select nullif(right(regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g'), 9), '')
+  select case
+    when d ~ '^9[0-9]{8}$' then '51' || d          -- celular peruano sin código
+    when length(d) between 8 and 15 then d          -- ya trae su código de país
+  end
+  from (select regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g') as d) x
 $$;
+-- Números guardados con el formato anterior (9 dígitos) pasan a llevar el código de Perú.
+update perfiles set celular = '51' || celular where celular ~ '^9[0-9]{8}$';
+update fallas set reportado_celular = '51' || reportado_celular where reportado_celular ~ '^9[0-9]{8}$';
 
 -- Cuentas con rol definido de antemano (se aplica al crearlas o al correr este archivo).
 create table if not exists privado.roles_iniciales (
@@ -270,6 +283,8 @@ create or replace function privado.crear_perfil() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   v_cel   text := privado.normalizar_celular(new.raw_user_meta_data->>'celular');
+  v_tdoc  text := upper(nullif(trim(new.raw_user_meta_data->>'tipo_documento'), ''));
+  v_ndoc  text := upper(regexp_replace(coalesce(new.raw_user_meta_data->>'numero_documento', ''), '[^A-Za-z0-9]', '', 'g'));
   v_ini   privado.roles_iniciales%rowtype;
   v_etapa bigint;
   v_rol   text;
@@ -278,11 +293,14 @@ begin
   select id into v_etapa from public.etapas where codigo = v_ini.etapa_codigo;
   v_rol := coalesce(v_ini.rol, 'trabajador');
   if v_rol = 'delegado' and v_etapa is null then v_rol := 'trabajador'; end if;
-  insert into public.perfiles (user_id, email, nombre, celular, rol, etapa_id)
+  if v_tdoc is null or v_tdoc not in ('DNI','CE','PTP','PAS','CED') or v_ndoc = '' then
+    v_tdoc := null; v_ndoc := null;
+  end if;
+  insert into public.perfiles (user_id, email, nombre, celular, tipo_documento, numero_documento, rol, etapa_id)
   values (
     new.id, new.email,
     coalesce(nullif(trim(new.raw_user_meta_data->>'nombre'), ''), v_ini.nombre, v_cel, split_part(new.email, '@', 1)),
-    v_cel, v_rol, case when v_rol = 'delegado' then v_etapa end
+    v_cel, v_tdoc, v_ndoc, v_rol, case when v_rol = 'delegado' then v_etapa end
   )
   on conflict (user_id) do nothing;
   return new;

@@ -7,6 +7,7 @@ import { BotonDictar, NotaGuardada } from './Voz'
 import type { CambioFalla } from '../lib/data'
 import { duracion, enlaceWhatsapp, ESTADOS_FALLA, fechaCorta, haceCuanto, ICONO_ETAPA, iconoFamilia, subtitulo, titulo } from '../lib/util'
 import type { Activo, Etapa, Falla } from '../lib/types'
+import { mostrarCelular, telHref } from '../lib/telefono'
 
 /** Un reporte con su nota de voz, quién lo hizo y en qué va (reportado → atendiendo → resuelto). */
 export default function TarjetaFalla({
@@ -132,11 +133,11 @@ function Contacto({ f, activo }: { f: Falla; activo?: Activo }) {
   const quien = <span className="tf-quien"><Icono nombre="persona" tam={15} /> <b>{f.reportado_por ?? 'Sin nombre'}</b></span>
   if (!f.reportado_celular) return <span className="tf-contacto">{quien}<span className="muted">{f.reportado_email ?? ''}</span></span>
   const mensaje = `Hola ${f.reportado_por ?? ''}, sobre tu reporte de ${activo ? titulo(activo) : 'la máquina'}: `
-  const numero = f.reportado_celular.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')
+  const numero = mostrarCelular(f.reportado_celular)
   return (
     <span className="tf-contacto">
       {quien}
-      <a className="btn ghost chico" href={`tel:+51${f.reportado_celular}`} aria-label={`Llamar a ${f.reportado_por ?? 'quien reportó'}`}><Icono nombre="telefono" tam={15} /> {numero}</a>
+      <a className="btn ghost chico" href={telHref(f.reportado_celular)} aria-label={`Llamar a ${f.reportado_por ?? 'quien reportó'}`}><Icono nombre="telefono" tam={15} /> {numero}</a>
       <a className="btn ghost chico wsp" href={enlaceWhatsapp(f.reportado_celular, mensaje)} target="_blank" rel="noreferrer">WhatsApp</a>
     </span>
   )

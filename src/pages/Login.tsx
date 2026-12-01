@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import Icono from '../components/Icono'
 import { modoDemo, PERFILES_DEMO } from '../lib/data'
 import { useCatalogo } from '../lib/contexto'
+import { DOCUMENTOS, PAISES } from '../lib/telefono'
 import { ROLES } from '../lib/util'
 import type { Perfil, Rol } from '../lib/types'
 
@@ -76,7 +77,10 @@ function Formulario({ modo }: { modo: Modo }) {
         await ingresar(v('usuario'), clave)
       } else {
         if (clave.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres.')
-        await registrar({ nombre: v('nombre'), celular: v('celular'), email: v('email'), password: clave })
+        await registrar({
+          nombre: v('nombre'), codigoPais: v('pais'), celular: v('celular'),
+          tipoDocumento: v('tipo_doc'), numeroDocumento: v('num_doc'), email: v('email'), password: clave,
+        })
       }
     } catch (er) {
       setError((er as Error).message)
@@ -113,12 +117,10 @@ function Formulario({ modo }: { modo: Modo }) {
         </label>
       ) : (
         <>
-          <label>Nombre y apellido<input name="nombre" required autoComplete="name" placeholder="Ej.: Juan Pérez" /></label>
+          <label>Nombre y apellido<input name="nombre" required minLength={3} autoComplete="name" placeholder="Ej.: Juan Pérez" /></label>
+          <CampoDocumento />
+          <CampoCelular />
           <label>Correo<input name="email" type="email" required autoComplete="email" autoCapitalize="none" placeholder="nombre@correo.com" /></label>
-          <label>
-            <span>Celular <small className="muted">(para que te contacten rápido cuando reportes)</small></span>
-            <input name="celular" required type="tel" inputMode="tel" autoComplete="tel" placeholder="987654321" pattern="[0-9 +]{9,15}" />
-          </label>
         </>
       )}
       {campoClave}
@@ -131,6 +133,47 @@ function Formulario({ modo }: { modo: Modo }) {
       </button>
       <p className="muted nota"><Icono nombre="check" tam={16} /> Tu sesión queda guardada en este equipo: la próxima vez entras directo.</p>
     </form>
+  )
+}
+
+/** Documento de identidad: DNI para peruanos; carné de extranjería, PTP, pasaporte o cédula para extranjeros. */
+function CampoDocumento() {
+  const [tipo, setTipo] = useState<string>('DNI')
+  const doc = DOCUMENTOS.find((d) => d.tipo === tipo) ?? DOCUMENTOS[0]
+  return (
+    <div className="campo doble">
+      <label>Documento
+        <select name="tipo_doc" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+          {DOCUMENTOS.map((d) => <option key={d.tipo} value={d.tipo}>{d.nombre}</option>)}
+        </select>
+      </label>
+      <label>Número
+        <input
+          name="num_doc"
+          required
+          autoCapitalize="characters"
+          inputMode={tipo === 'DNI' ? 'numeric' : 'text'}
+          maxLength={tipo === 'DNI' ? 8 : 15}
+          placeholder={doc.ayuda}
+        />
+      </label>
+    </div>
+  )
+}
+
+/** Celular con código de país (Perú por defecto) para el personal extranjero. */
+function CampoCelular() {
+  const [codigo, setCodigo] = useState('51')
+  return (
+    <div className="campo">
+      <label htmlFor="cel-numero">Celular <small className="muted">(para que te contacten rápido cuando reportes)</small></label>
+      <span className="campo-celular">
+        <select name="pais" aria-label="País del celular" value={codigo} onChange={(e) => setCodigo(e.target.value)}>
+          {PAISES.map((p) => <option key={p.codigo} value={p.codigo}>{p.nombre} +{p.codigo}</option>)}
+        </select>
+        <input id="cel-numero" name="celular" required type="tel" inputMode="tel" autoComplete="tel-national" placeholder={codigo === '51' ? '987654321' : 'número sin el código'} />
+      </span>
+    </div>
   )
 }
 
