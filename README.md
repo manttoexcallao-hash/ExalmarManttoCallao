@@ -5,7 +5,7 @@ Prototipo web del proyecto **Universidad Autónoma del Perú × Exalmar**.
 **Datos cargados:** las **12 etapas** de la Planta Callao (315 activos).
 - Descarga y Recepción: 126 activos con ficha técnica completa, tomados del inventario de Quant.
 - Etapas 3 a 12 (cocción, prensado, separación de aceite de producción, evaporadora, secado, molienda, ensaque, calderos, tratamiento PAMA y separación de aceite PAMA): 189 equipos con su N° SAP, tomados de la hoja "DIAGRAMA DE BLOQUES" de Exalmar.
-- Hay **dos estaciones de aceite independientes** con el mismo nombre: *Separación y obtención de aceite (Producción)* recibe el licor de prensa, y *Separación y obtención de aceite (PAMA)* recibe el aceite y la grasa del **Tratamiento PAMA**. Del Tratamiento PAMA salen dos líneas: los sólidos van a los secadores y el aceite va a su separación PAMA. La ficha técnica de estos equipos está marcada como **pendiente**, para completarla con el inventario de esas áreas.
+- Hay **dos estaciones de aceite independientes** con el mismo nombre: *Separación y obtención de aceite (Producción)* recibe el licor de prensa, y *Separación y obtención de aceite (PAMA)* recibe el aceite y la grasa del **Tratamiento PAMA**. Del Tratamiento PAMA salen dos líneas: los sólidos van a los secadores y el aceite va a su separación PAMA. En las dos estaciones, después de las centrífugas el aceite va a sus tanques (TK) de almacenamiento. La ficha técnica de estos equipos está marcada como **pendiente**, para completarla con el inventario de esas áreas.
 **Fase 1:** digitalización de las etapas de **Descarga** y **Recepción, pesaje y almacenamiento**.
 
 Stack: **Vite + React + TypeScript** (frontend en Cloudflare Pages) y **Supabase** (Postgres + Auth).

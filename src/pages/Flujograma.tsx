@@ -47,8 +47,8 @@ type Tipo = 'pescado' | 'liquido' | 'aceite' | 'agua' | 'vapor'
 interface Flecha { d: string; tipo: Tipo; texto?: string; tx?: number; ty?: number; ancla?: 'start' | 'middle' | 'end' }
 
 const cx = (c: string) => POS[c].x + W / 2
-const ACEITE_X = COL(5) - 10 // donde empieza la etiqueta "Aceite de pescado"
-const ACEITE_PAMA_X = COL(3) + W + 60 // etiqueta "Aceite PAMA", a la derecha de su estación
+const ACEITE_X = COL(5) - 10 // donde empieza el TK de almacenamiento del aceite de producción
+const ACEITE_PAMA_X = COL(3) + W + 50 // TK de almacenamiento del aceite PAMA, a la derecha de su estación
 const Y_SOLIDOS_PAMA = 688 // por aquí cruzan los sólidos del PAMA hacia los secadores
 const yFlecha = (c: string) => POS[c].y + 150 // altura del título: ahí se conectan las flechas horizontales
 const der = (c: string) => POS[c].x + W
@@ -96,8 +96,9 @@ const anchoProducto = (texto: string) => Math.max(270, Math.round(texto.length *
 
 const PRODUCTOS: { x: number; y: number; w: number; texto: string; sub: string; icono: NombreIcono; tipo: Tipo }[] = [
   { x: COL(6) + W / 2 - anchoProducto('Sacos de harina') / 2, y: 600, w: anchoProducto('Sacos de harina'), texto: 'Sacos de harina', sub: 'listos para vender', icono: 'saco', tipo: 'pescado' },
-  { x: ACEITE_X, y: 960, w: anchoProducto('Aceite de pescado'), texto: 'Aceite de pescado', sub: 'listo para vender', icono: 'gota', tipo: 'aceite' },
-  { x: ACEITE_PAMA_X, y: yFlecha('ACPAM') - 38, w: anchoProducto('Aceite PAMA'), texto: 'Aceite PAMA', sub: 'se guarda aparte', icono: 'gota', tipo: 'aceite' },
+  // las dos estaciones de aceite, después de las centrífugas, mandan su aceite a tanques (TK) de almacenamiento
+  { x: ACEITE_X, y: 960, w: anchoProducto('TK de almacenamiento'), texto: 'TK de almacenamiento', sub: 'aceite de producción', icono: 'gota', tipo: 'aceite' },
+  { x: ACEITE_PAMA_X, y: yFlecha('ACPAM') - 38, w: anchoProducto('TK de almacenamiento'), texto: 'TK de almacenamiento', sub: 'aceite PAMA', icono: 'gota', tipo: 'aceite' },
 ]
 
 const TRAZO: Record<Tipo, { color: string; ancho: number; guion?: string; nombre: string }> = {
@@ -286,7 +287,7 @@ function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
           <SeccionCHD />
 
           {PRODUCTOS.map((p) => (
-            <g key={p.texto} className={`producto prod-g-${p.tipo}`}>
+            <g key={`${p.texto}-${p.sub}`} className={`producto prod-g-${p.tipo}`}>
               <rect x={p.x} y={p.y} width={p.w} height="76" rx="38" className={`prod-${p.tipo}`} />
               <svg x={p.x + 20} y={p.y + 20} width="36" height="36" viewBox="0 0 24 24"><Icono nombre={p.icono} tam={24} /></svg>
               <text x={p.x + 68} y={p.y + 36} className="prod-texto">{p.texto}</text>

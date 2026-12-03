@@ -46,9 +46,9 @@
       "orden": 5,
       "estado": "en_desarrollo",
       "descripcion": "Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola del licor de prensa.",
-      "explicacion": "Del líquido de las prensas se saca el aceite de pescado con máquinas que giran muy rápido. Es la estación de aceite de producción; la del PAMA es otra, aparte.",
+      "explicacion": "Del líquido de las prensas se saca el aceite de pescado con separadoras y centrífugas, máquinas que giran muy rápido; después de las centrífugas, el aceite va a los tanques (TK) de almacenamiento. Es la estación de aceite de producción; la del PAMA es otra, aparte.",
       "entrada": "Licor de prensa",
-      "salida": "Aceite crudo, sólidos y agua de cola"
+      "salida": "Aceite crudo (a TK de almacenamiento), sólidos y agua de cola"
     },
     {
       "codigo": "EVAPO",
@@ -116,9 +116,9 @@
       "orden": 12,
       "estado": "en_desarrollo",
       "descripcion": "Separadoras y centrífugas PAMA separan el aceite recuperado en el tratamiento PAMA; se guarda en sus propios tanques, aparte del aceite de producción.",
-      "explicacion": "Es la segunda estación de aceite y trabaja aparte de la de producción: recibe el aceite y la grasa que se sacan del agua en el tratamiento PAMA y los limpia con máquinas que giran muy rápido.",
+      "explicacion": "Es la segunda estación de aceite y trabaja aparte de la de producción: recibe el aceite y la grasa que se sacan del agua en el tratamiento PAMA y los limpia con separadoras y centrífugas; después de las centrífugas, el aceite PAMA va a sus tanques (TK) de almacenamiento.",
       "entrada": "Aceite y grasa recuperados en el tratamiento PAMA",
-      "salida": "Aceite PAMA"
+      "salida": "Aceite PAMA (a TK de almacenamiento)"
     }
   ],
   "sistemas": [
