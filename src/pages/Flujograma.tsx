@@ -96,9 +96,12 @@ const anchoProducto = (texto: string) => Math.max(270, Math.round(texto.length *
 
 const PRODUCTOS: { x: number; y: number; w: number; texto: string; sub: string; icono: NombreIcono; tipo: Tipo }[] = [
   { x: COL(6) + W / 2 - anchoProducto('Sacos de harina') / 2, y: 600, w: anchoProducto('Sacos de harina'), texto: 'Sacos de harina', sub: 'listos para vender', icono: 'saco', tipo: 'pescado' },
-  // las dos estaciones de aceite, después de las centrífugas, mandan su aceite a tanques (TK) de almacenamiento
-  { x: ACEITE_X, y: 960, w: anchoProducto('TK de almacenamiento'), texto: 'TK de almacenamiento', sub: 'aceite de producción', icono: 'gota', tipo: 'aceite' },
-  { x: ACEITE_PAMA_X, y: yFlecha('ACPAM') - 38, w: anchoProducto('TK de almacenamiento'), texto: 'TK de almacenamiento', sub: 'aceite PAMA', icono: 'gota', tipo: 'aceite' },
+]
+
+/** Las dos estaciones de aceite, después de las centrífugas, mandan su aceite a tanques (TK) de almacenamiento. */
+const TANQUES: { x: number; yEntrada: number; sub: string }[] = [
+  { x: ACEITE_X, yEntrada: 998, sub: 'aceite de producción' },
+  { x: ACEITE_PAMA_X, yEntrada: yFlecha('ACPAM'), sub: 'aceite PAMA' },
 ]
 
 const TRAZO: Record<Tipo, { color: string; ancho: number; guion?: string; nombre: string }> = {
@@ -285,6 +288,8 @@ function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
           ))}
           <text x={cx('CALDE')} y={aba('CALDE') + 34} textAnchor="middle" className="flecha-texto t-vapor">Los calderos dan vapor (líneas rojas)</text>
           <SeccionCHD />
+
+          {TANQUES.map((t) => <TanquesAceite key={t.sub} {...t} />)}
 
           {PRODUCTOS.map((p) => (
             <g key={`${p.texto}-${p.sub}`} className={`producto prod-g-${p.tipo}`}>
@@ -481,6 +486,42 @@ function NodoEtapa({ e, x, y, sis, resumenSistema, activo, indice, permitido, ab
         {tot.n} máquinas{tot.parada ? ` · ${tot.parada} inoperativas` : tot.revisar ? ` · ${tot.revisar} por revisar` : ' · todas bien'}
       </text>
       </g>
+    </g>
+  )
+}
+
+/**
+ * Dibujo de tres tanques (TK) amarillos de almacenamiento de aceite.
+ * La flecha llega a la izquierda, a la altura yEntrada; el nombre va debajo de los tanques.
+ */
+function TanquesAceite({ x, yEntrada, sub }: { x: number; yEntrada: number; sub: string }) {
+  const y = yEntrada - 70
+  return (
+    <g className="tanques-aceite" transform={`translate(${x},${y})`}>
+      <title>{`TK de almacenamiento: ${sub}`}</title>
+      {/* tubería de entrada y la que une los tanques */}
+      <rect x="0" y="64" width="14" height="12" className="tk-tubo" />
+      <rect x="40" y="92" width="150" height="8" rx="4" className="tk-tubo" />
+      {[0, 1, 2].map((i) => {
+        const tx = 14 + i * 68
+        return (
+          <g key={i}>
+            <rect x={tx + 8} y="100" width="6" height="8" className="tk-pata" />
+            <rect x={tx + 44} y="100" width="6" height="8" className="tk-pata" />
+            <rect x={tx} y="20" width="58" height="82" rx="7" className="tk-cuerpo" />
+            <ellipse cx={tx + 29} cy="20" rx="29" ry="10" className="tk-techo" />
+            <line x1={tx} x2={tx + 58} y1="48" y2="48" className="tk-anillo" />
+            <line x1={tx} x2={tx + 58} y1="76" y2="76" className="tk-anillo" />
+            <rect x={tx + 9} y="28" width="7" height="66" rx="3.5" className="tk-brillo" />
+            {/* visor de nivel */}
+            <rect x={tx + 38} y="32" width="9" height="58" rx="4.5" className="tk-visor" />
+            <rect x={tx + 39.5} y="54" width="6" height="34" rx="3" className="tk-nivel" style={{ animationDelay: `${-i * 0.9}s` }} />
+          </g>
+        )
+      })}
+      <rect x="0" y="107" width="222" height="8" rx="4" className="tk-base" />
+      <text x="111" y="142" textAnchor="middle" className="prod-texto">TK de almacenamiento</text>
+      <text x="111" y="166" textAnchor="middle" className="prod-sub">{sub}</text>
     </g>
   )
 }

@@ -265,6 +265,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .producto .prod-pescado { fill: #e3eef8; stroke: #1d5280; } .producto .prod-aceite { fill: #fbefd6; stroke: #8a5a00; }
 .producto svg { color: var(--navy); }
 .prod-texto { font-size: 21px; font-weight: 800; fill: var(--navy); } .prod-sub { font-size: 16px; fill: var(--muted); }
+/* Tanques (TK) amarillos de almacenamiento de aceite */
+.tk-cuerpo { fill: #f6c84c; stroke: #a87a0c; stroke-width: 2.5; }
+.tk-techo { fill: #f9d877; stroke: #a87a0c; stroke-width: 2.5; }
+.tk-anillo { stroke: #d6a224; stroke-width: 2.5; }
+.tk-brillo { fill: #fff; opacity: .45; }
+.tk-visor { fill: #fff7dc; stroke: #a87a0c; stroke-width: 1.5; }
+.tk-nivel { fill: #c98a12; transform-box: fill-box; transform-origin: bottom; }
+.tk-tubo { fill: #8a5a00; }
+.tk-pata, .tk-base { fill: #8a99a8; }
+.animando .tk-nivel { animation: tk-llenar 3.2s ease-in-out infinite alternate; }
+@keyframes tk-llenar { from { transform: scaleY(.55); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .animando .tk-nivel { animation: none; } }
 .flujo-svg.guiado .nodo-etapa:not(.activo), .flujo-svg.guiado .flecha, .flujo-svg.guiado .producto { opacity: .22; }
 .flujo-svg.guiado .nodo-etapa.activo .caja { stroke: var(--teal); stroke-width: 6; filter: drop-shadow(0 0 16px rgba(31,154,161,.6)); }
 .tour-cuerpo { display: flex; gap: 1.2rem; align-items: center; }
