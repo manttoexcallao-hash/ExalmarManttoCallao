@@ -249,7 +249,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .img-fondo { fill: #e8f1f8; }
 .f-COCCI, .f-PRENS, .f-SECAD, .f-MOLIE, .f-ENSAQ { fill: #f3efe6; }
 .f-ACEIT, .f-EVAPO { fill: #fbf1dc; }
-.f-PAMA { fill: #e4f4f8; } .f-CALDE { fill: #fbe9e6; }
+.f-PAMA, .f-ACPAM { fill: #e4f4f8; } .f-CALDE { fill: #fbe9e6; }
 .nodo-etapa .num-fondo { fill: var(--teal); stroke: #fff; stroke-width: 3; }
 .nodo-etapa .num { fill: #fff; font-size: 19px; font-weight: 800; text-anchor: middle; }
 .nodo-etapa .ico { color: #137a80; }

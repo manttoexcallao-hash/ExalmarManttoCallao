@@ -42,11 +42,11 @@
     },
     {
       "codigo": "ACEIT",
-      "nombre": "Separación y obtención de aceite",
+      "nombre": "Separación y obtención de aceite (Producción)",
       "orden": 5,
       "estado": "en_desarrollo",
-      "descripcion": "Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola.",
-      "explicacion": "Del líquido se saca el aceite de pescado usando máquinas que giran muy rápido.",
+      "descripcion": "Separadoras y centrífugas recuperan sólidos y separan aceite crudo, lodos y agua de cola del licor de prensa.",
+      "explicacion": "Del líquido de las prensas se saca el aceite de pescado con máquinas que giran muy rápido. Es la estación de aceite de producción; la del PAMA es otra, aparte.",
       "entrada": "Licor de prensa",
       "salida": "Aceite crudo, sólidos y agua de cola"
     },
@@ -67,7 +67,7 @@
       "estado": "en_desarrollo",
       "descripcion": "Secadores rotadisk, rotatubo y de aire caliente bajan la humedad de ~65 % a 7–8 %.",
       "explicacion": "La pasta de pescado se seca con calor hasta que queda casi sin agua.",
-      "entrada": "Torta + concentrado + sólidos",
+      "entrada": "Torta + concentrado + sólidos (de la separación de aceite y del tratamiento PAMA)",
       "salida": "Harina seca"
     },
     {
@@ -102,13 +102,23 @@
     },
     {
       "codigo": "PAMA",
-      "nombre": "Tratamiento de efluentes (PAMA)",
+      "nombre": "Tratamiento PAMA",
       "orden": 11,
       "estado": "en_desarrollo",
-      "descripcion": "Tromeles, trampas de grasa, celdas DAF y separadora ambiental recuperan sólidos y grasa del agua de bombeo.",
-      "explicacion": "Limpia el agua de bombeo y la sanguaza antes de devolverlas al mar, y recupera lo que traen: sólidos, grasa, espuma y aceite, que vuelven al proceso para hacer harina y aceite.",
-      "entrada": "Agua de bombeo",
-      "salida": "Agua tratada + sólidos y aceite recuperados"
+      "descripcion": "Tromeles, trampas de grasa, celdas DAF, tratamiento de espuma y tricanter limpian el agua de bombeo y recuperan sólidos, grasa y aceite.",
+      "explicacion": "Limpia el agua de bombeo y la sanguaza antes de devolverlas al mar. De aquí salen dos líneas: los sólidos recuperados van a los secadores, y el aceite y la grasa van a su propia separación de aceite (PAMA).",
+      "entrada": "Agua de bombeo y sanguaza",
+      "salida": "Agua tratada + sólidos (a secado) + aceite y grasa (a separación de aceite PAMA)"
+    },
+    {
+      "codigo": "ACPAM",
+      "nombre": "Separación y obtención de aceite (PAMA)",
+      "orden": 12,
+      "estado": "en_desarrollo",
+      "descripcion": "Separadoras y centrífugas PAMA separan el aceite recuperado en el tratamiento PAMA; se guarda en sus propios tanques, aparte del aceite de producción.",
+      "explicacion": "Es la segunda estación de aceite y trabaja aparte de la de producción: recibe el aceite y la grasa que se sacan del agua en el tratamiento PAMA y los limpia con máquinas que giran muy rápido.",
+      "entrada": "Aceite y grasa recuperados en el tratamiento PAMA",
+      "salida": "Aceite PAMA"
     }
   ],
   "sistemas": [
@@ -322,11 +332,11 @@
     },
     {
       "codigo": "SEPPA",
-      "nombre": "Separadoras y aceite PAMA",
-      "etapa": "PAMA",
-      "orden": 4,
+      "nombre": "Separadoras PAMA",
+      "etapa": "ACPAM",
+      "orden": 1,
       "descripcion": null,
-      "explicacion": "Centrífugas que separan el aceite recuperado del agua y de los sólidos finos."
+      "explicacion": "Máquinas que giran rápido y sacan los sólidos que trae el aceite recuperado en el PAMA."
     },
     {
       "codigo": "LODOS",
@@ -463,6 +473,22 @@
       "orden": 4,
       "descripcion": null,
       "explicacion": "Tornillos que llevan la harina entre secadores."
+    },
+    {
+      "codigo": "CENPA",
+      "nombre": "Centrífugas PAMA",
+      "etapa": "ACPAM",
+      "orden": 2,
+      "descripcion": null,
+      "explicacion": "Giran aún más rápido y separan el aceite PAMA del agua."
+    },
+    {
+      "codigo": "TKAPA",
+      "nombre": "Tanques y bombas de aceite PAMA",
+      "etapa": "ACPAM",
+      "orden": 3,
+      "descripcion": null,
+      "explicacion": "Donde se guarda y se mueve el aceite PAMA, aparte del aceite de producción."
     }
   ],
   "activos": [
@@ -3574,7 +3600,7 @@
       "modelo": null,
       "serie": null,
       "linea": null,
-      "sistema": "SEPPA",
+      "sistema": "CENPA",
       "dato_tecnico": null,
       "valor": null,
       "unidad_medida": null,
@@ -3598,7 +3624,7 @@
       "modelo": null,
       "serie": null,
       "linea": null,
-      "sistema": "SEPPA",
+      "sistema": "TKAPA",
       "dato_tecnico": null,
       "valor": null,
       "unidad_medida": null,
@@ -3622,7 +3648,7 @@
       "modelo": null,
       "serie": null,
       "linea": null,
-      "sistema": "SEPPA",
+      "sistema": "TKAPA",
       "dato_tecnico": null,
       "valor": null,
       "unidad_medida": null,
@@ -3814,7 +3840,7 @@
       "modelo": null,
       "serie": null,
       "linea": null,
-      "sistema": "SEPPA",
+      "sistema": "CENPA",
       "dato_tecnico": null,
       "valor": null,
       "unidad_medida": null,
@@ -3838,7 +3864,7 @@
       "modelo": null,
       "serie": null,
       "linea": null,
-      "sistema": "SEPPA",
+      "sistema": "TKAPA",
       "dato_tecnico": null,
       "valor": null,
       "unidad_medida": null,
@@ -3862,7 +3888,7 @@
       "modelo": null,
       "serie": null,
       "linea": null,
-      "sistema": "SEPPA",
+      "sistema": "TKAPA",
       "dato_tecnico": null,
       "valor": null,
       "unidad_medida": null,
@@ -4174,7 +4200,7 @@
       "modelo": null,
       "serie": null,
       "linea": null,
-      "sistema": "SEPPA",
+      "sistema": "TKAPA",
       "dato_tecnico": null,
       "valor": null,
       "unidad_medida": null,
@@ -5422,7 +5448,7 @@
       "modelo": null,
       "serie": null,
       "linea": null,
-      "sistema": "SEPPA",
+      "sistema": "TKAPA",
       "dato_tecnico": null,
       "valor": null,
       "unidad_medida": null,

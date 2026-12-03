@@ -11,7 +11,9 @@ import type { EstadoActivo, Etapa, Sistema } from '../lib/types'
 /*
  * Flujograma completo de la Planta Callao.
  * Tres "caminos" de izquierda a derecha + los calderos que dan vapor:
- *   1. Pescado → harina   2. Líquido → aceite   3. Agua usada → PAMA
+ *   1. Pescado → harina   2. Líquido → aceite (producción)   3. Agua usada → tratamiento PAMA
+ *   Del tratamiento PAMA salen dos líneas: sólidos → secadores y aceite → separación de aceite PAMA
+ *   (segunda estación de aceite, independiente de la de producción).
  * Cada etapa es una tarjeta con ilustración y, dentro, sus sistemas en orden con su estado.
  */
 
@@ -37,6 +39,7 @@ const POS: Record<string, { x: number; y: number }> = {
   ACEIT: { x: COL(3), y: Y2 },
   EVAPO: { x: COL(4), y: Y2 },
   PAMA: { x: COL(1), y: Y3 },
+  ACPAM: { x: COL(3), y: Y3 },
   CALDE: { x: COL(5), y: Y3 },
 }
 
@@ -45,6 +48,8 @@ interface Flecha { d: string; tipo: Tipo; texto?: string; tx?: number; ty?: numb
 
 const cx = (c: string) => POS[c].x + W / 2
 const ACEITE_X = COL(5) - 10 // donde empieza la etiqueta "Aceite de pescado"
+const ACEITE_PAMA_X = COL(3) + W + 60 // etiqueta "Aceite PAMA", a la derecha de su estación
+const Y_SOLIDOS_PAMA = 688 // por aquí cruzan los sólidos del PAMA hacia los secadores
 const yFlecha = (c: string) => POS[c].y + 150 // altura del título: ahí se conectan las flechas horizontales
 const der = (c: string) => POS[c].x + W
 const izq = (c: string) => POS[c].x
@@ -70,11 +75,16 @@ const FLECHAS: Flecha[] = [
   { d: `M${cx('EVAPO') + 40},${arr('EVAPO')} V${aba('SECAD')}`, tipo: 'liquido', texto: 'concentrado', tx: cx('EVAPO') + 50, ty: 660 },
   { d: `M${der('ACEIT') - 40},${arr('ACEIT')} V600 H${izq('SECAD') + 40} V${aba('SECAD')}`, tipo: 'liquido', texto: 'sólidos', tx: (der('ACEIT') + izq('SECAD')) / 2, ty: 590, ancla: 'middle' },
   { d: `M${cx('ACEIT')},${aba('ACEIT')} V1145 H${ACEITE_X - 30} V998 H${ACEITE_X}`, tipo: 'aceite', texto: 'aceite de pescado', tx: cx('EVAPO') - 55, ty: 1136, ancla: 'middle' },
-  // 3. agua usada → PAMA
+  // 3. agua usada → tratamiento PAMA
   { d: `M${izq('DESCA') + 50},${aba('DESCA')} V${yFlecha('PAMA')} H${izq('PAMA')}`, tipo: 'agua', texto: 'agua de bombeo', tx: izq('DESCA') + 60, ty: 900 },
-  { d: `M${cx('RECEP')},${aba('RECEP')} V${arr('PAMA')}`, tipo: 'agua', texto: 'agua con sangre y grasa', tx: cx('RECEP') + 10, ty: 900 },
+  { d: `M${cx('RECEP')},${aba('RECEP')} V${arr('PAMA')}`, tipo: 'agua', texto: 'agua con sangre\ny grasa', tx: cx('RECEP') - 12, ty: 960, ancla: 'end' },
   { d: `M${cx('PAMA')},${aba('PAMA')} V1675 H40`, tipo: 'agua', texto: 'agua limpia de vuelta al mar', tx: 60, ty: 1665 },
-  { d: `M${der('PAMA')},${yFlecha('PAMA')} H${cx('ACEIT') - 40} V${aba('ACEIT')}`, tipo: 'aceite', texto: 'sólidos, espuma y grasa recuperados', tx: (der('PAMA') + cx('ACEIT')) / 2, ty: yFlecha('PAMA') - 14, ancla: 'middle' },
+  // del tratamiento PAMA salen dos líneas independientes:
+  // a) los sólidos recuperados van a los secadores
+  { d: `M${der('PAMA') - 40},${arr('PAMA')} V${Y_SOLIDOS_PAMA} H${cx('SECAD')} V${aba('SECAD')}`, tipo: 'liquido', texto: 'sólidos\na secado', tx: der('PAMA') - 28, ty: 1000 },
+  // b) el aceite y la grasa van a su propia separación de aceite (PAMA)
+  { d: `M${der('PAMA')},${yFlecha('PAMA')} H${izq('ACPAM')}`, tipo: 'aceite', texto: 'aceite y grasa', tx: (der('PAMA') + izq('ACPAM')) / 2, ty: yFlecha('PAMA') - 14, ancla: 'middle' },
+  { d: `M${der('ACPAM')},${yFlecha('ACPAM')} H${ACEITE_PAMA_X}`, tipo: 'aceite' },
   // vapor
   { d: `M${cx('CALDE') - 40},${arr('CALDE')} V1165 H${cx('EVAPO') + 70} V${aba('EVAPO')}`, tipo: 'vapor' },
   { d: `M${der('CALDE')},${yFlecha('CALDE')} H${ANCHO - 40} V45 H${cx('COCCI')} V${arr('COCCI')}`, tipo: 'vapor', texto: 'vapor', tx: ANCHO - 52, ty: 900, ancla: 'end' },
@@ -87,6 +97,7 @@ const anchoProducto = (texto: string) => Math.max(270, Math.round(texto.length *
 const PRODUCTOS: { x: number; y: number; w: number; texto: string; sub: string; icono: NombreIcono; tipo: Tipo }[] = [
   { x: COL(6) + W / 2 - anchoProducto('Sacos de harina') / 2, y: 600, w: anchoProducto('Sacos de harina'), texto: 'Sacos de harina', sub: 'listos para vender', icono: 'saco', tipo: 'pescado' },
   { x: ACEITE_X, y: 960, w: anchoProducto('Aceite de pescado'), texto: 'Aceite de pescado', sub: 'listo para vender', icono: 'gota', tipo: 'aceite' },
+  { x: ACEITE_PAMA_X, y: yFlecha('ACPAM') - 38, w: anchoProducto('Aceite PAMA'), texto: 'Aceite PAMA', sub: 'se guarda aparte', icono: 'gota', tipo: 'aceite' },
 ]
 
 const TRAZO: Record<Tipo, { color: string; ancho: number; guion?: string; nombre: string }> = {
@@ -130,12 +141,12 @@ function Particulas({ d, tipo }: { d: string; tipo: Tipo }) {
 
 const CARRILES = [
   { y: 70, h: 490, titulo: '1  Camino del pescado: se vuelve harina (CHI)', clase: 'c1' },
-  { y: 580, h: 590, titulo: '2  Camino del líquido: se saca el aceite (CHI)', clase: 'c2' },
-  { y: 1190, h: 510, titulo: '3  Camino del agua: se limpia antes de volver al mar', clase: 'c3' },
+  { y: 580, h: 590, titulo: '2  Camino del líquido: se saca el aceite de producción (CHI)', clase: 'c2' },
+  { y: 1190, h: 510, titulo: '3  Camino del agua: tratamiento PAMA', clase: 'c3' },
   { y: 1720, h: 270, titulo: '4  Consumo Humano Directo (CHD): línea aparte', clase: 'c4' },
 ]
 
-const ORDEN_TOUR = ['DESCA', 'RECEP', 'COCCI', 'PRENS', 'ACEIT', 'EVAPO', 'SECAD', 'MOLIE', 'ENSAQ', 'CALDE', 'PAMA']
+const ORDEN_TOUR = ['DESCA', 'RECEP', 'COCCI', 'PRENS', 'ACEIT', 'EVAPO', 'SECAD', 'MOLIE', 'ENSAQ', 'CALDE', 'PAMA', 'ACPAM']
 const COLOR_ESTADO: Record<EstadoActivo, string> = { operativo: '#23955f', observado: '#d4870f', fuera_de_servicio: '#c63a2c' }
 
 export default function Flujograma() {
@@ -166,7 +177,7 @@ export default function Flujograma() {
   )
 }
 
-/** Las 11 etapas en 3 caminos, con partículas moviéndose y recorrido paso a paso. */
+/** Las 12 etapas en 3 caminos, con partículas moviéndose y recorrido paso a paso. */
 function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
   const { etapas, activosPlanta: activos, sistemasDe, puedeVerEtapa } = useCatalogo()
   const navigate = useNavigate()
@@ -351,10 +362,13 @@ function partir(nombre: string): string[] {
     'Recepción, pesaje y almacenamiento': 'Recepción y pesaje',
     'Prestrainer y prensado': 'Prensado',
     'Separación y obtención de aceite': 'Separación de aceite',
+    // las dos estaciones de aceite tienen el mismo nombre: una es de producción y la otra del PAMA
+    'Separación y obtención de aceite (Producción)': 'Sep. de aceite Producción',
+    'Separación y obtención de aceite (PAMA)': 'Sep. de aceite PAMA',
     'Planta evaporadora': 'Evaporadora',
     'Enfriado, purificado y molienda': 'Enfriado y molienda',
     'Antioxidante y ensaque': 'Ensaque',
-    'Tratamiento de efluentes (PAMA)': 'Limpieza de agua (PAMA)',
+    'Tratamiento de efluentes (PAMA)': 'Tratamiento PAMA',
   }
   const n = corto[nombre] ?? nombre
   if (n.length <= 14) return [n]

@@ -61,7 +61,7 @@ export function CatalogoProvider({ children }: { children: ReactNode }) {
     if (!uid || !rol) return
     setCargando(true)
     setError(null)
-    cargarCatalogo()
+    cargarCatalogo(rol)
       .then((c) => {
         if (modoDemo && rol === 'delegado') {
           // en demo se imita la seguridad de la base de datos: el delegado solo ve su área

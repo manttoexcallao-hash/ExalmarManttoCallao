@@ -231,6 +231,9 @@ const DIBUJOS: Record<string, () => JSX.Element> = {
   ),
 }
 
+// La estación de aceite PAMA usa el mismo dibujo que la de producción (son el mismo tipo de estación)
+DIBUJOS.ACPAM = DIBUJOS.ACEIT
+
 export default function Ilustracion({ codigo }: { codigo: string }) {
   const Dibujo = DIBUJOS[codigo]
   return Dibujo ? <Dibujo /> : null

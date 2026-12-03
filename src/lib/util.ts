@@ -45,7 +45,7 @@ export function capitalizar(t: string) {
 
 export const ICONO_ETAPA: Record<string, NombreIcono> = {
   DESCA: 'barco', RECEP: 'balanza', COCCI: 'olla', PRENS: 'prensa', ACEIT: 'gota', EVAPO: 'vapor',
-  SECAD: 'sol', MOLIE: 'molino', ENSAQ: 'saco', CALDE: 'llama', PAMA: 'hoja',
+  SECAD: 'sol', MOLIE: 'molino', ENSAQ: 'saco', CALDE: 'llama', PAMA: 'hoja', ACPAM: 'gota',
 }
 
 export function iconoFamilia(familia: string | null): NombreIcono {

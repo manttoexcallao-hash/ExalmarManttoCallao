@@ -127,16 +127,30 @@ export async function registrarse(d: DatosRegistro): Promise<string | null> {
 // ---------------------------------------------------------------------------
 // Catálogo y perfiles
 // ---------------------------------------------------------------------------
-export async function cargarCatalogo(): Promise<Catalogo> {
+/**
+ * Etapas, sistemas y máquinas que el usuario puede ver.
+ * El trabajador interno no lee la ficha técnica: recibe solo el nombre y el grupo de las máquinas
+ * de las etapas habilitadas (función maquinas_para_reportar de la base de datos), para poder elegirlas al reportar.
+ */
+export async function cargarCatalogo(rol?: Perfil['rol']): Promise<Catalogo> {
   if (!supabase) return await catalogoDemo()
   const [e, s, a] = await Promise.all([
     supabase.from('etapas').select('*').order('orden'),
     supabase.from('sistemas').select('*').order('orden'),
-    supabase.from('activos').select('*').order('descripcion').limit(5000),
+    rol === 'trabajador'
+      ? supabase.rpc('maquinas_para_reportar').order('descripcion')
+      : supabase.from('activos').select('*').order('descripcion').range(0, 4999),
   ])
   const error = e.error ?? s.error ?? a.error
   if (error) throw new Error(error.message)
-  return { etapas: e.data as Etapa[], sistemas: s.data as Sistema[], activos: a.data as Activo[] }
+  const activos = (a.data as Partial<Activo>[]).map((x) => ({ ...FICHA_VACIA, ...x }) as Activo)
+  return { etapas: e.data as Etapa[], sistemas: s.data as Sistema[], activos }
+}
+
+/** Campos de la ficha técnica que el trabajador interno no recibe. */
+const FICHA_VACIA: Omit<Activo, 'id' | 'sap' | 'sap_padre' | 'clasificacion' | 'familia' | 'descripcion' | 'linea' | 'sistema_id' | 'estado'> = {
+  inv_id: null, placa: null, marca: null, modelo: null, serie: null, dato_tecnico: null, valor: null, unidad_medida: null,
+  tipo_dato: null, potencia_kw: null, observacion: null, inventariador: null, fecha_registro: null, foto_url: null, pendientes: null,
 }
 
 export async function obtenerPerfil(userId: string): Promise<Perfil | null> {
@@ -190,11 +204,18 @@ export async function listarFallas(activoId?: number): Promise<Falla[]> {
     const todas = fallasDemo()
     return (activoId ? todas.filter((f) => f.activo_id === activoId) : todas).sort((x, y) => y.fecha.localeCompare(x.fecha))
   }
-  let q = supabase.from('fallas').select('*').order('fecha', { ascending: false }).limit(2000)
-  if (activoId) q = q.eq('activo_id', activoId)
-  const { data, error } = await q
-  if (error) throw new Error(error.message)
-  return (data as Falla[]).map(normalizarFalla)
+  // Supabase entrega como máximo 1000 filas por consulta: se piden por páginas hasta traer todo.
+  const POR_PAGINA = 1000
+  const todas: Falla[] = []
+  for (let desde = 0; desde < 50_000; desde += POR_PAGINA) {
+    let q = supabase.from('fallas').select('*').order('fecha', { ascending: false }).order('id', { ascending: false })
+    if (activoId) q = q.eq('activo_id', activoId)
+    const { data, error } = await q.range(desde, desde + POR_PAGINA - 1)
+    if (error) throw new Error(error.message)
+    todas.push(...(data as Falla[]))
+    if (data.length < POR_PAGINA) break
+  }
+  return todas.map(normalizarFalla)
 }
 
 export async function registrarFalla(f: NuevaFalla, quien: Perfil | null): Promise<Falla> {
@@ -315,6 +336,11 @@ export async function borrarComentario(id: number): Promise<void> {
 // ---------------------------------------------------------------------------
 // Notas de voz: Supabase Storage (bucket privado) o, en la demo, IndexedDB del navegador
 // ---------------------------------------------------------------------------
+function tipoBase(tipo: string) {
+  const t = tipo.split(';')[0].trim()
+  return t.startsWith('audio/') ? t : 'audio/webm'
+}
+
 function extension(tipo: string) {
   if (tipo.includes('mp4') || tipo.includes('aac')) return 'm4a'
   if (tipo.includes('ogg')) return 'ogg'
@@ -332,7 +358,10 @@ export async function subirAudio(blob: Blob, userId: string): Promise<string> {
   // la nota de voz es lo principal del reporte: con mala señal en planta se reintenta antes de rendirse
   let ultimo = ''
   for (let intento = 1; intento <= 3; intento++) {
-    const { error } = await supabase.storage.from(BUCKET_VOZ).upload(ruta, blob, { contentType: blob.type || 'audio/webm', upsert: true })
+    // upsert: false porque el nombre ya es único (upsert pediría permiso de modificar, que no existe).
+    // Se manda el tipo sin parámetros ("audio/webm", no "audio/webm;codecs=opus"): el almacenamiento solo acepta audio.
+    const { error } = await supabase.storage.from(BUCKET_VOZ).upload(ruta, blob, { contentType: tipoBase(blob.type), upsert: false })
+    if (error && /already exists|duplicate/i.test(error.message)) return ruta // ya subió en un intento anterior
     if (!error) return ruta
     ultimo = error.message
     if (/bucket not found/i.test(ultimo)) break // falta configurar el almacenamiento: reintentar no sirve

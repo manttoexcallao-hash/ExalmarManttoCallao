@@ -33,7 +33,7 @@ export default function App() {
         {error && <div className="alerta">No se pudo cargar la información: {error}</div>}
         {cargando ? <p className="vacio">Cargando máquinas…</p> : <Rutas />}
       </main>
-      <footer>Universidad Autónoma del Perú × Exalmar · Planta Callao: 11 etapas (fichas completas en Descarga y Recepción)</footer>
+      <footer>Universidad Autónoma del Perú × Exalmar · Planta Callao: 12 etapas (fichas completas en Descarga y Recepción)</footer>
       {ayuda && <Ayuda onCerrar={() => setAyuda(false)} />}
     </div>
   )

@@ -50,7 +50,12 @@ export default function Historial() {
         ]
       }),
     ]
-    const csv = filas.map((fila) => fila.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n')
+    // Un texto que empieza con = + - @ Excel lo trataría como fórmula: se le antepone un apóstrofo.
+    const celda = (v: unknown) => {
+      const t = String(v)
+      return `"${(/^[=+\-@\t\r]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`
+    }
+    const csv = filas.map((fila) => fila.map(celda).join(';')).join('\r\n')
     const enlace = document.createElement('a')
     enlace.href = `data:text/csv;charset=utf-8,${encodeURIComponent('\ufeff' + csv)}`
     enlace.download = `historico-fallas-${new Date().toISOString().slice(0, 10)}.csv`

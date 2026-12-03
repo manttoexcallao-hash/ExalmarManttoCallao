@@ -2,9 +2,10 @@
 
 Prototipo web del proyecto **Universidad Autónoma del Perú × Exalmar**.
 
-**Datos cargados:** las **11 etapas** de la Planta Callao (315 activos).
+**Datos cargados:** las **12 etapas** de la Planta Callao (315 activos).
 - Descarga y Recepción: 126 activos con ficha técnica completa, tomados del inventario de Quant.
-- Etapas 3 a 11 (cocción, prensado, aceite, evaporadora, secado, molienda, ensaque, calderos y PAMA): 189 equipos con su N° SAP, tomados de la hoja "DIAGRAMA DE BLOQUES" de Exalmar. La ficha técnica de estos equipos está marcada como **pendiente**, para completarla con el inventario de esas áreas.
+- Etapas 3 a 12 (cocción, prensado, separación de aceite de producción, evaporadora, secado, molienda, ensaque, calderos, tratamiento PAMA y separación de aceite PAMA): 189 equipos con su N° SAP, tomados de la hoja "DIAGRAMA DE BLOQUES" de Exalmar.
+- Hay **dos estaciones de aceite independientes** con el mismo nombre: *Separación y obtención de aceite (Producción)* recibe el licor de prensa, y *Separación y obtención de aceite (PAMA)* recibe el aceite y la grasa del **Tratamiento PAMA**. Del Tratamiento PAMA salen dos líneas: los sólidos van a los secadores y el aceite va a su separación PAMA. La ficha técnica de estos equipos está marcada como **pendiente**, para completarla con el inventario de esas áreas.
 **Fase 1:** digitalización de las etapas de **Descarga** y **Recepción, pesaje y almacenamiento**.
 
 Stack: **Vite + React + TypeScript** (frontend en Cloudflare Pages) y **Supabase** (Postgres + Auth).
@@ -17,14 +18,14 @@ Stack: **Vite + React + TypeScript** (frontend en Cloudflare Pages) y **Supabase
 |---|---|
 | **Jefe de planta** (`admin`) | Todo: tablero, flujograma, reportes de todas las áreas, histórico, datos por completar y **Equipo** para asignar roles. |
 | **Encargado de área** (`delegado`) | Su área: ve sus máquinas, **atiende y resuelve** los reportes, revisa el histórico y la guía de cuidado. |
-| **Trabajador interno** (`trabajador`) | Solo **reporta fallas**: elige el **área** y cuenta qué pasó (nota de voz, marcando, escribiendo o dictando). La **máquina es opcional**. Ve **Mis reportes** y en qué van. |
+| **Trabajador interno** (`trabajador`) | Solo **reporta fallas**: elige el **área** y cuenta qué pasó (nota de voz, marcando, escribiendo o dictando). La **máquina es opcional** (ve el nombre de las máquinas, no su ficha técnica). Ve **Mis reportes** y en qué van. Topes contra abusos: 10 reportes, 15 notas de voz y 30 comentarios por hora. |
 | Sin acceso | Ve un aviso para pedir acceso al jefe. |
 
-**Cuentas:** cualquiera se registra en **Crear cuenta** (nombre, correo, celular y contraseña) y entra al instante como trabajador interno, sin confirmar nada. Se ingresa con el **correo** y la sesión queda guardada en el equipo (la próxima vez entra directo). El **celular** es para contactar: cada reporte muestra el **nombre y el número** de quien lo hizo, con botones para llamar o escribir por WhatsApp.
+**Cuentas:** cualquiera se registra en **Crear cuenta** (nombre, correo, celular y contraseña) y entra al instante como trabajador interno, sin confirmar nada. Si alguien no es de la planta, el jefe le quita el acceso en **Equipo** (rol *Sin acceso*). Se ingresa con el **correo** y la sesión queda guardada en el equipo (la próxima vez entra directo). El **celular** es para contactar: cada reporte muestra el **nombre y el número** de quien lo hizo, con botones para llamar o escribir por WhatsApp.
 
 | Pantalla | Para qué sirve |
 |---|---|
-| **Inicio** (jefe) | Tablero de estado, reportes sin resolver y diagrama de las 11 etapas (solo Descarga y Recepción habilitadas; el resto “En desarrollo”). |
+| **Inicio** (jefe) | Tablero de estado, reportes sin resolver y diagrama de las 12 etapas (solo Descarga y Recepción habilitadas; el resto “En desarrollo”). |
 | **Flujograma** | Dos vistas: **Toda la planta** (3 caminos con partículas que se mueven por las flechas) y **Detalle: Descarga y Recepción**, el recorrido animado de 15 pasos (chata → desaguadores → malla → tolvas → pozas → colectores → bomba Lamella) con qué hace cada máquina, sus máquinas reales y cómo se cuida. |
 | **Reportar falla** | Área → qué pasó: nota de voz (hasta 2 min), síntomas, dictado voz-a-texto y, si se sabe, la máquina (opcional). |
 | **Reportes** | Bandeja: **Nuevos / En atención / Resueltos**, con nota de voz, llamada o WhatsApp a quien reportó, botones **Lo atiendo** y **Resolver** (qué se hizo y la causa). Se actualiza cada 30 s. |
@@ -46,9 +47,9 @@ npm run dev          # http://localhost:5173
 Toda la base de datos (tablas, roles, seguridad RLS, notas de voz en Storage, histórico y los 315 activos) está en **`supabase/exalmar_setup.sql`**.
 
 1. Crea el proyecto en https://supabase.com con la cuenta de la empresa.
-2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**. Al final debe mostrar `11 etapas · 44 sistemas · 315 activos · bucket_voz 1`. Se puede ejecutar de nuevo sin duplicar ni borrar nada (también actualiza una base ya creada).
+2. Ve a **SQL Editor › New query**, pega el contenido completo de `supabase/exalmar_setup.sql` y dale a **Run**. Al final debe mostrar `12 etapas · 46 sistemas · 315 activos · bucket_voz 1`. Se puede ejecutar de nuevo sin duplicar ni borrar nada (también actualiza una base ya creada).
 3. **Una sola vez:** **Authentication › Sign In / Providers › Email** › desactiva **Confirm email** › Save. Así nadie tiene que confirmar su correo.
-4. **Jefe de planta:** `mantto.ex.callao@gmail.com` entra como jefe al crear su cuenta en la app. Los encargados de Descarga y Recepción los asigna el jefe desde la pantalla **Equipo**; todo el que se registra entra como trabajador interno.
+4. **Jefe de planta:** `mantto.ex.callao@gmail.com` entra como jefe al crear su cuenta en la app, **solo si todavía no existe ningún jefe** (como no se confirma el correo, así nadie más puede registrarse con ese correo y quedar como jefe). Para agregar otro jefe, el jefe actual le cambia el rol en **Equipo**. Los encargados de Descarga y Recepción los asigna el jefe desde la pantalla **Equipo**; todo el que se registra entra como trabajador interno.
 5. En **Project Settings › API**, copia el `Project URL` y la `anon public key`.
 
 ## 2. Variables de entorno
@@ -64,7 +65,7 @@ VITE_SUPABASE_ANON_KEY=...
 
 1. En https://dash.cloudflare.com › **Workers & Pages › Create › Pages › Connect to Git**, elige el repositorio `ExalmarManttoCallao`.
 2. Configuración de compilación: framework **Vite** (o *None*), comando `npm run build`, carpeta de salida `dist`.
-3. En **Environment variables** agrega `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y `VITE_SITE_URL` (el link oficial, ej. `https://manttoexalmar.pages.dev`).
+3. En **Environment variables** agrega `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y `VITE_SITE_URL` (el link oficial, ej. `https://manttoexalmar.pages.dev`). Si faltan las dos de Supabase, **la compilación se detiene con un aviso**: así nunca se publica por error el modo demo (donde se entra como jefe sin contraseña).
 4. Guarda y despliega. Las rutas internas (`/reportes`, `/maquina/…`) funcionan solas: Cloudflare sirve `index.html` cuando no existe la página.
 
 ## Que Supabase gratuito no se apague (keep-alive)
@@ -100,11 +101,20 @@ etapas ─< sistemas ─< activos (equipo | item, el ítem apunta a su equipo po
 
 La jerarquía Unidad › Sistema › Equipo › Ítem mantenible y los N° SAP siguen el mismo esquema que usan Quant y SAP, así que más adelante se puede integrar con SAP.
 
+## Seguridad (resumen)
+
+- **Sin login no se ve nada** y cada fila está protegida por RLS según el rol y el área.
+- **Permisos por columna:** solo se puede cambiar lo que la app necesita (estado y solución de un reporte, semáforo de una máquina, rol y celular en Equipo). Nadie puede reescribir quién reportó, qué se reportó ni a qué área pertenece una máquina.
+- Quién reportó, atendió, resolvió o comentó lo pone siempre la base de datos.
+- Las notas de voz son privadas: solo audio, máximo 10 MB, y cada reporte solo puede usar audios de quien lo hace.
+- Recomendado en Supabase: **Authentication › Attack Protection** › activar *Leaked password protection* y, si llega spam, el CAPTCHA (Cloudflare Turnstile).
+
 ## Siguientes pasos (Fase 2+)
 
-- Cargar las etapas siguientes (cocción, prensado, secado, PAMA…) desde la hoja "DIAGRAMA DE BLOQUES".
+- Completar la ficha técnica de las etapas 3 a 12 con el inventario de esas áreas.
 - Generar un código QR por equipo que abra su ficha desde el celular en planta.
 - Agregar pantallas para repuestos (tiempo de entrega frente a los 45 días de logística) y documentos y videos de capacitación.
 - Construir un dashboard de fallas: horas de parada, MTBF, MTTR y costo estimado de parada.
-- Restringir la lectura a usuarios autenticados y definir roles (operario, supervisor, administrador).
+- Calcular el histórico y las estadísticas en la base de datos (vistas) cuando haya miles de reportes.
+- Agregar pruebas automáticas de los permisos por rol.
 - Empaquetar como app de escritorio (Tauri o Electron) si la empresa lo requiere.
