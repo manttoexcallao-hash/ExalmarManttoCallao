@@ -5,7 +5,7 @@ import EntraSale from '../components/EntraSale'
 import Icono from '../components/Icono'
 import Ilustracion, { IlustracionSuelta } from '../components/Ilustracion'
 import { useCatalogo } from '../lib/contexto'
-import { ICONO_ETAPA, type NombreIcono } from '../lib/util'
+import { ICONO_ETAPA } from '../lib/util'
 import type { EstadoActivo, Etapa, Sistema } from '../lib/types'
 
 /*
@@ -91,12 +91,8 @@ const FLECHAS: Flecha[] = [
   { d: `M${cx('SECAD')},45 V${arr('SECAD')}`, tipo: 'vapor' },
 ]
 
-/** Ancho de la etiqueta de un producto según su texto (con margen para el ícono). */
-const anchoProducto = (texto: string) => Math.max(270, Math.round(texto.length * 14.5) + 100)
-
-const PRODUCTOS: { x: number; y: number; w: number; texto: string; sub: string; icono: NombreIcono; tipo: Tipo }[] = [
-  { x: COL(6) + W / 2 - anchoProducto('Sacos de harina') / 2, y: 600, w: anchoProducto('Sacos de harina'), texto: 'Sacos de harina', sub: 'listos para vender', icono: 'saco', tipo: 'pescado' },
-]
+/** Final del camino del pescado: los sacos de harina quedan almacenados en ruma, bajo Ensaque. */
+const RUMA = { cx: cx('ENSAQ'), yArriba: 600 }
 
 /** Las dos estaciones de aceite, después de las centrífugas, mandan su aceite a tanques (TK) de almacenamiento. */
 const TANQUES: { x: number; yEntrada: number; sub: string }[] = [
@@ -291,14 +287,7 @@ function PlantaCompleta({ onDetalle }: { onDetalle: () => void }) {
 
           {TANQUES.map((t) => <TanquesAceite key={t.sub} {...t} />)}
 
-          {PRODUCTOS.map((p) => (
-            <g key={`${p.texto}-${p.sub}`} className={`producto prod-g-${p.tipo}`}>
-              <rect x={p.x} y={p.y} width={p.w} height="76" rx="38" className={`prod-${p.tipo}`} />
-              <svg x={p.x + 20} y={p.y + 20} width="36" height="36" viewBox="0 0 24 24"><Icono nombre={p.icono} tam={24} /></svg>
-              <text x={p.x + 68} y={p.y + 36} className="prod-texto">{p.texto}</text>
-              <text x={p.x + 68} y={p.y + 58} className="prod-sub">{p.sub}</text>
-            </g>
-          ))}
+          <RumaSacos {...RUMA} />
 
           {Object.entries(POS).map(([cod, { x, y }]) => {
             const e = porCodigo.get(cod)
@@ -522,6 +511,40 @@ function TanquesAceite({ x, yEntrada, sub }: { x: number; yEntrada: number; sub:
       <rect x="0" y="107" width="222" height="8" rx="4" className="tk-base" />
       <text x="111" y="142" textAnchor="middle" className="prod-texto">TK de almacenamiento</text>
       <text x="111" y="166" textAnchor="middle" className="prod-sub">{sub}</text>
+    </g>
+  )
+}
+
+/**
+ * Sacos de harina de 50 kg almacenados en ruma (apilados en pirámide sobre una parihuela).
+ * La flecha de Ensaque llega por arriba, al centro (cx, yArriba); el nombre va debajo.
+ */
+function RumaSacos({ cx: centro, yArriba }: { cx: number; yArriba: number }) {
+  const SW = 52 // ancho de un saco (con su separación)
+  const SH = 26 // alto de un saco
+  const filas = [5, 4, 3, 2] // de abajo hacia arriba
+  return (
+    <g className="ruma-sacos" transform={`translate(${centro},${yArriba})`}>
+      <title>Sacos de harina almacenados en ruma, listos para vender</title>
+      {filas.map((n, f) => {
+        const y = (filas.length - 1 - f) * SH + 4
+        return Array.from({ length: n }, (_, i) => {
+          const x = -(n * SW) / 2 + i * SW + 1
+          const conEtiqueta = (f + i) % 2 === 0
+          return (
+            <g key={`${f}-${i}`} className={f === filas.length - 1 && i === 1 ? 'saco-ultimo' : undefined}>
+              <rect x={x} y={y} width={SW - 2} height={SH - 1} rx="10" className="saco-cuerpo" />
+              <path d={`M${x + 8},${y + 3} v${SH - 7} M${x + SW - 10},${y + 3} v${SH - 7}`} className="saco-costura" />
+              {conEtiqueta && <text x={x + (SW - 2) / 2} y={y + 17} textAnchor="middle" className="saco-kg">50 kg</text>}
+            </g>
+          )
+        })
+      })}
+      {/* parihuela */}
+      <rect x={-136} y={filas.length * SH + 4} width="272" height="8" rx="2" className="parihuela" />
+      {[-128, -66, -4, 58, 118].map((px) => <rect key={px} x={px} y={filas.length * SH + 12} width="10" height="7" className="parihuela" />)}
+      <text x="0" y={filas.length * SH + 46} textAnchor="middle" className="prod-texto">Sacos de harina en ruma</text>
+      <text x="0" y={filas.length * SH + 70} textAnchor="middle" className="prod-sub">almacenados, listos para vender</text>
     </g>
   )
 }
