@@ -2,8 +2,9 @@
  * Keep-alive de Supabase (plan gratuito) en Cloudflare Workers.
  *
  * Supabase pausa los proyectos gratis tras ~7 días sin actividad (por ejemplo, durante la veda).
- * Este Worker hace una consulta mínima a la base de datos (la función keep_alive) todos los días,
- * gracias a un "Cron Trigger" de Cloudflare. No toca ningún dato.
+ * Este Worker llama a la función keep_alive de la base de datos cada 6 horas, gracias a un
+ * "Cron Trigger" de Cloudflare (Settings › Trigger events: "0 */6 * * *"). La función escribe un latido
+ * en privado.latidos (Supabase solo cuenta actividad real de la base). No toca ningún dato de la planta.
  *
  * Variables del Worker (Settings › Variables and Secrets):
  *   SUPABASE_URL       https://xxxx.supabase.co

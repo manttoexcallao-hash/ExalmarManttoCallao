@@ -5,7 +5,7 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 
 [triggers]
-crons = ["0 13 * * *"]   # todos los días a las 8:00 a. m. hora de Lima
+crons = ["0 */6 * * *"]   # cada 6 horas (1:00, 7:00, 13:00 y 19:00 hora de Lima)
 
 [vars]
 SUPABASE_URL = "https://pikoknajtqhjbkgkohov.supabase.co"

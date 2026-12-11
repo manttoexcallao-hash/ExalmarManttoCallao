@@ -70,15 +70,31 @@ VITE_SUPABASE_ANON_KEY=...
 
 ## Que Supabase gratuito no se apague (keep-alive)
 
-Supabase pausa los proyectos gratuitos cuando pasan unos 7 días sin actividad, por ejemplo durante la veda. Para evitarlo hay un **Worker de Cloudflare** (`keep-alive/worker.js`) que hace una consulta mínima (`keep_alive()`) **todos los días a las 8:00 a. m. (hora de Lima)**. No toca ningún dato.
+Supabase pausa los proyectos gratuitos cuando pasan unos 7 días sin actividad, por ejemplo durante la veda. Para evitarlo hay un **Worker de Cloudflare** (`keep-alive/worker.js`) que llama a la función `keep_alive()` **cada 6 horas**. Esa función **escribe un latido** en la tabla `privado.latidos` y lee una tabla, porque Supabase solo cuenta actividad real de la base (un `select now()` diario no bastó: el proyecto se pausó el 10/12/2026). No toca ningún dato de la planta.
 
 1. En Cloudflare: **Workers & Pages › Create › Start with Hello World**, nombre `exalmar-keep-alive` › Deploy.
 2. **Edit code**: borra lo que trae, pega el contenido de `keep-alive/worker.js` › Deploy.
 3. **Settings › Variables and Secrets**: agrega `SUPABASE_URL` (texto) y `SUPABASE_ANON_KEY` (secreto), los mismos valores de la página.
-4. **Settings › Trigger events › Cron Triggers**: agrega `0 13 * * *` (13:00 UTC = 8:00 a. m. en Lima).
-5. Prueba: abre la dirección del Worker (`https://exalmar-keep-alive.<tu-cuenta>.workers.dev`). Debe responder `"ok": true`. Las ejecuciones diarias se ven en **Observability / Logs** del Worker.
+4. **Settings › Trigger events › Cron Triggers**: agrega `0 */6 * * *` (cada 6 horas) y pulsa **Save**.
+5. Prueba: abre la dirección del Worker (`https://exalmar-keep-alive.<tu-cuenta>.workers.dev`). Debe responder `"ok": true`. Las ejecuciones se ven en **Observability / Logs** del Worker, y el último latido en Supabase con `select * from privado.latidos;` (columna `ultimo`).
 
-Si el proyecto llegara a pausarse igual, se reactiva desde el panel de Supabase con **Restore project**, sin perder datos.
+Supabase no garantiza que un keep-alive evite siempre la pausa en el plan gratuito; lo único seguro es el plan **Pro**. Si el proyecto llegara a pausarse igual:
+
+1. Supabase manda antes un **correo de aviso** a la cuenta dueña del proyecto (`mantto.ex.callao@gmail.com`): con entrar a la app ese día basta para evitarlo.
+2. Si ya se pausó, la página no carga y el Worker responde `error code: 1016`. Se entra a https://supabase.com/dashboard, se abre el proyecto y se pulsa **Resume project** (tarda unos minutos). **No se pierde ningún dato.**
+
+## Entrega del proyecto (para Exalmar)
+
+Todo está en cuentas de Exalmar (`mantto.ex.callao@gmail.com` / `manttoexcallao-hash`):
+
+| Qué | Dónde |
+|---|---|
+| Página web | Cloudflare Pages › `exalmarmanttocallao` (se publica sola con cada cambio en GitHub) |
+| Base de datos, usuarios y notas de voz | Supabase › proyecto `pikoknajtqhjbkgkohov` (plan gratuito) |
+| Keep-alive | Cloudflare Workers › `exalmar-keep-alive` (cron cada 6 horas) |
+| Código | GitHub › `manttoexcallao-hash/ExalmarManttoCallao` |
+
+Revisión rápida de que todo está bien: abrir la página y entrar; abrir la dirección del Worker (`"ok": true`).
 
 ## Logo y vista previa del link
 

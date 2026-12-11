@@ -245,12 +245,29 @@ grant execute on function privado.etapa_habilitada(bigint) to authenticated;
 revoke all on function privado.activo_habilitado(bigint) from public, anon;
 grant execute on function privado.activo_habilitado(bigint) to authenticated;
 
--- Keep-alive: consulta mínima que llama el Worker de Cloudflare (keep-alive/worker.js) cada día para que
--- Supabase gratuito no pause el proyecto en épocas sin uso. No lee ni expone ningún dato.
+-- Keep-alive: la llama el Worker de Cloudflare (keep-alive/worker.js) cada 6 horas para que Supabase gratuito
+-- no pause el proyecto en épocas sin uso (por ejemplo, la veda). Supabase solo cuenta actividad real de la base,
+-- por eso cada llamada ESCRIBE un latido en privado.latidos y lee una tabla (un "select now()" no bastaba:
+-- el 10/12/2026 el proyecto se pausó igual). No expone ningún dato: solo devuelve la hora del latido.
+create table if not exists privado.latidos (
+  id      int primary key default 1 check (id = 1),
+  ultimo  timestamptz not null default now(),
+  veces   bigint not null default 0
+);
+alter table privado.latidos enable row level security;
 create or replace function public.keep_alive() returns timestamptz
-language sql stable security invoker set search_path = '' as $$ select now() $$;
+language plpgsql volatile security definer set search_path = '' as $$
+declare v timestamptz;
+begin
+  insert into privado.latidos as l (id, ultimo, veces) values (1, now(), 1)
+  on conflict (id) do update set ultimo = now(), veces = l.veces + 1
+  returning l.ultimo into v;
+  perform count(*) from public.etapas;   -- además, una lectura de una tabla real
+  return v;
+end $$;
 revoke all on function public.keep_alive() from public;
 grant execute on function public.keep_alive() to anon, authenticated;
+-- Para ver el último latido: select * from privado.latidos;
 
 -- Celular con código de país, solo dígitos: "987 654 321" -> "51987654321"; "+58 412 1234567" -> "584121234567"
 create or replace function privado.normalizar_celular(p text) returns text
